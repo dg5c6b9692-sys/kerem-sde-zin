@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kerem Sde Zin</title>
+<meta name="description" content="Kerem Sde Zin vineyard: 3D farm map, soil sensor and cold units.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kerem Sde Zin">
+<meta name="theme-color" content="#18212a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool, a desktop globe viewer for one farm
+   IDEA a Google-Earth-style 3D viewer: tilted satellite ground, Places tree on the left, balloon card on click
+   PICTURE the live 3D scene of the bundled satellite tiles with the KML drawn on it
+   COLOUR night chrome #10161b / #18212a, ink #e9eef2, accent sky #5cb8ff, selection yellow #ffd84a
+   TYPE Inter throughout
+   LAYOUT laptop: slim top bar, Places panel 320px left, scene fills the rest; phone: scene full, Places slides over */
+:root{color-scheme:dark;--bg:#10161b;--panel:#18212a;--line:#2a3640;--ink:#e9eef2;--mute:#97a6b2;--acc:#5cb8ff;--sel:#ffd84a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+img{max-width:100%}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+.app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%}
+header{display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));padding-top:calc(10px + env(safe-area-inset-top,0px));background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font:700 18px/1 Inter,sans-serif;letter-spacing:-.01em;margin:0;white-space:nowrap}
+.file{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:#1f2a34;cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap}
+.btn:hover{background:#26333f}.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#06121c}
+#placesBtn{display:none}
+.sync{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38vw}
+.sync.ok{color:#9be29b}.sync.warn{color:#f0c36a}
+.btn:disabled{opacity:.55;cursor:default}
+.main{position:relative;display:grid;grid-template-columns:320px minmax(0,1fr);min-height:0}
+.panel{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;z-index:5;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.panel>*{flex:none}
+.search{padding:12px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1;background:var(--panel)}
+.search input{width:100%;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+.panel>.tree{flex:1 0 auto}
+.tree{padding:8px 6px 16px;font-size:14px}
+.tree details{margin-left:10px}.tree>details{margin-left:0}
+.tree summary{display:flex;align-items:center;gap:6px;padding:4px 4px;border-radius:6px;cursor:pointer;list-style:none}
+.tree summary::-webkit-details-marker{display:none}
+.tree summary::before{content:"▸";color:var(--mute);width:12px;flex:none;transition:transform .15s}
+.tree details[open]>summary::before{transform:rotate(90deg)}
+.tree summary:hover,.pm:hover{background:#202c36}
+.tree input[type=checkbox]{width:16px;height:16px;flex:none;accent-color:var(--acc)}
+.cnt{margin-left:auto;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.pm{display:flex;align-items:center;gap:6px;padding:3px 4px 3px 22px;border-radius:6px}
+.pm button{border:0;background:none;padding:0;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.sw{width:10px;height:10px;border-radius:3px;flex:none}
+.more{padding:2px 4px 6px 34px;color:var(--mute);font-size:13px}
+.res{padding:4px 4px 4px 8px}
+.foot{padding:10px 12px;border-top:1px solid var(--line);font-size:13px;color:var(--mute);display:grid;gap:6px}
+.foot label{display:flex;align-items:center;gap:10px}
+.foot input[type=range]{flex:1;accent-color:var(--acc)}
+#view{position:relative;min-height:0;overflow:hidden;background:#9fb6c9}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+.ctl{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:8px}
+.ctl button{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(16,22,27,.86);cursor:pointer;font-weight:700;font-size:13px}
+.ctl button:focus-visible{outline:2px solid var(--acc)}
+#needle{display:block;width:24px;height:24px;margin:auto}
+.tl{position:absolute;left:12px;top:12px;width:min(360px,calc(100% - 80px));max-height:calc(100% - 52px);display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none;z-index:2}
+.tl>*{pointer-events:auto;max-width:100%}
+.card{position:relative;width:100%;max-height:60vh;overflow:auto;flex:none;background:rgba(20,28,35,.95);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.card h2{font:700 17px/1.25 Inter,sans-serif;margin:0 24px 2px 0;overflow-wrap:anywhere}
+.card .path{color:var(--mute);font-size:12px;margin-bottom:8px;overflow-wrap:anywhere}
+.card .desc{font-size:14px;margin-bottom:8px;overflow-wrap:anywhere}
+.card dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:0 0 10px;font-size:13px}
+.card dt{color:var(--mute)}.card dd{margin:0;font-variant-numeric:tabular-nums}
+.card .x{position:absolute;right:8px;top:8px;width:32px;height:32px;border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer}
+.status{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:12px;padding:5px 12px;padding-bottom:calc(5px + env(safe-area-inset-bottom,0px));background:rgba(10,14,18,.7);font-size:12px;color:#cfd8df;font-variant-numeric:tabular-nums;pointer-events:none}
+.status span:last-child{text-align:right}
+.msg{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.msg div{max-width:340px;background:rgba(16,22,27,.9);border:1px solid var(--line);border-radius:12px;padding:16px 18px;text-align:center;pointer-events:auto}
+.sens{padding:12px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.sh{display:flex;align-items:baseline;gap:8px}
+.srow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;padding:4px;border-radius:8px}
+.srow:hover{background:#202c36}
+.srow input{width:16px;height:16px;margin-top:4px;accent-color:var(--acc)}
+.sopen{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;border:0;background:none;padding:0;text-align:left;cursor:pointer;border-radius:6px}
+.sopen:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.sopen .v{font:700 17px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sopen svg{grid-column:1/3;width:100%;height:30px;display:block}
+.sopen .mm{grid-column:1/3;display:flex;justify-content:space-between;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+.sopen .go{color:var(--acc);font-size:12px}
+.sdet{position:absolute;inset:12px;margin:0 auto;max-width:820px;display:flex;flex-direction:column;background:rgba(18,25,31,.97);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:6;overflow:auto}
+.sdh{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 16px;padding:16px 18px 8px}
+.sdh h2{font:700 22px/1.15 Inter,sans-serif;letter-spacing:-.01em;margin:0}
+.sdh .now{font:700 30px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;margin-top:6px}
+.sdh .when{color:var(--mute);font-size:13px}
+.sdh .x{margin-left:auto;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#1f2a34;font-size:20px;cursor:pointer}
+.seg{display:flex;flex-wrap:wrap;gap:6px;padding:4px 18px 10px}
+.seg button{min-height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:#1f2a34;font-weight:600;font-size:13px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#10161b;border-color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px;padding:0 18px 12px}
+.stats div{background:#1b252e;border-radius:10px;padding:8px 12px}
+.stats b{display:block;font:700 18px/1.2 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stats span{font-size:12px;color:var(--mute)}
+.chart{position:relative;height:clamp(220px,42vh,380px);margin:0 10px;flex:none}
+.chart svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.chart text{font:12px Inter,sans-serif;fill:var(--mute)}
+.ctip{position:absolute;left:0;top:0;padding:6px 9px;border-radius:8px;background:#0b1014;border:1px solid var(--line);font-size:13px;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.days{margin:10px 18px 18px}
+.days summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 0}
+.days table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.days th,.days td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.days th:first-child,.days td:first-child{text-align:left}
+.days th{color:var(--mute);font-weight:500}
+.slbl{position:relative;padding:8px 11px;border-radius:8px;background:rgba(10,14,18,.86);border:1px solid #3ad0ff;font:600 13px/1.3 Inter,sans-serif;white-space:nowrap;pointer-events:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;font:600 12px/1.2 Inter,sans-serif;color:#fff;white-space:nowrap;text-shadow:0 0 3px #000,0 0 6px rgba(0,0,0,.8)}
+.tip{position:absolute;left:0;top:0;padding:4px 8px;border-radius:6px;background:rgba(10,14,18,.88);font-size:13px;white-space:nowrap;pointer-events:none;max-width:70%;overflow:hidden;text-overflow:ellipsis}
+.meas{position:relative;width:100%;background:rgba(20,28,35,.95);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.mb{display:flex;flex-wrap:wrap;gap:6px}
+.ctl button.on{background:var(--sel);color:#14170f}
+.ctl button.on path{stroke:#14170f}
+.drop{position:absolute;inset:10px;border:3px dashed var(--acc);border-radius:14px;background:rgba(92,184,255,.12);display:grid;place-items:center;font:700 20px Inter,sans-serif;pointer-events:none}
+.sheetbar,#dataFab{display:none}
+@media(max-width:760px){
+ header{gap:8px}
+ header h1{font-size:16px}
+ .file,#placesBtn{display:none}
+ .sync{max-width:46vw}
+ .main{grid-template-columns:minmax(0,1fr)}
+ /* data as a bottom sheet over the full-screen map */
+ .panel{position:absolute;left:0;right:0;bottom:0;top:auto;height:min(80%,680px);border-right:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;transform:translateY(104%);transition:transform .25s ease;box-shadow:0 -10px 30px rgba(0,0,0,.45);padding-bottom:env(safe-area-inset-bottom,0px);z-index:7}
+ .main.open .panel{transform:none}
+ .sheetbar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;position:sticky;top:0;z-index:2;background:var(--panel);padding:6px 8px 4px;border-bottom:1px solid var(--line)}
+ .sheetbar .grab{grid-column:1/4;justify-self:center;width:40px;height:5px;border-radius:3px;background:#3b4853;margin-bottom:4px}
+ .sheetbar b{grid-column:2;text-align:center;font-size:16px}
+ .sheetbar button{grid-column:3;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#1f2a34;font-size:20px;cursor:pointer}
+ .search{top:51px}
+ #dataFab{display:inline-flex;position:absolute;left:50%;bottom:calc(30px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:4;min-height:48px;padding:0 22px;border-radius:99px;border:0;background:var(--acc);color:#06121c;font:700 16px Inter,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.4);align-items:center;gap:8px;cursor:pointer}
+ .main.open #dataFab{display:none}
+ #pos{display:none}
+ .sdet{inset:0;border-radius:0;max-width:none;border:0;z-index:9;padding-top:env(safe-area-inset-top,0px)}
+ .tl{max-height:calc(100% - 120px)}
+}
+@media(prefers-reduced-motion:reduce){.panel,.tree summary::before{transition:none}}
+</style>
+
+</head>
+<body>
+<div class="app">
+  <header>
+    <button class="btn" id="placesBtn" type="button" aria-expanded="false">Places</button>
+    <h1>Kerem Sde Zin</h1>
+    <span class="file" id="fileName">Loading Vineyard map.kml…</span>
+    <span class="sync" id="sync">Loading…</span>
+    <button class="btn" id="syncBtn" type="button" hidden>Refresh</button>
+    <label class="btn pri" for="fileIn">Open KML</label>
+    <input type="file" id="fileIn" accept=".kml,application/vnd.google-earth.kml+xml,application/xml,text/xml" hidden>
+  </header>
+  <div class="main" id="main">
+    <aside class="panel" aria-label="Data and places">
+      <div class="sheetbar"><span class="grab" aria-hidden="true"></span><b>Kerem Sde Zin data</b><button id="sheetX" type="button" aria-label="Close the data sheet">×</button></div>
+      <div class="sens"><div class="sh"><b>Field sensor</b><span class="cnt" id="sUpd">loading…</span></div>
+        <div id="sRows"></div>
+        <button class="btn" id="sMove" type="button">Place the sensor on the map</button></div>
+      <div class="search"><input id="q" type="search" placeholder="Search places, e.g. Barbera row 14" aria-label="Search places"></div>
+      <div class="tree" id="tree"></div>
+      <div class="foot">
+        <label><input type="checkbox" id="labOn" checked style="flex:none;width:16px;height:16px;accent-color:var(--acc)"> Labels on the map</label>
+        <label>Point size <input type="range" id="ptSize" min="1" max="6" step=".5" value="1.5" aria-label="Point size"></label>
+        <span>Drag to pan · right-drag or two fingers to tilt and turn · scroll or pinch to zoom</span>
+      </div>
+    </aside>
+    <div id="view">
+      <div class="ctl">
+        <button id="north" type="button" aria-label="Point north up" title="North up"><svg id="needle" viewBox="0 0 24 24"><path d="M12 2l5 10h-10z" fill="#ff5b5b"/><path d="M12 22l-5-10h10z" fill="#e9eef2"/></svg></button>
+        <button id="tilt" type="button" aria-label="Switch between tilted 3D and top view">3D</button>
+        <button id="home" type="button" aria-label="Show everything">All</button>
+        <button id="ruler" type="button" aria-label="Measure distance and area" title="Measure"><svg viewBox="0 0 24 24" width="22" height="22" style="display:block;margin:auto"><path d="M3 15L15 3l6 6L9 21z" fill="none" stroke="#e9eef2" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 11l2 2M10 8l2 2M13 5l2 2M5 13l1.5 1.5" stroke="#e9eef2" stroke-width="1.8"/></svg></button>
+      </div>
+      <div id="labels"></div>
+      <div class="sdet" id="sdet" role="dialog" aria-labelledby="sdTitle" hidden>
+        <div class="sdh"><div><h2 id="sdTitle"></h2><div class="now" id="sdNow"></div><div class="when" id="sdWhen"></div></div>
+          <button class="x" id="sdX" type="button" aria-label="Close the graph">×</button></div>
+        <div class="seg" id="sdSeg" role="group" aria-label="Time range"></div>
+        <div class="stats" id="sdStats"></div>
+        <div class="chart" id="sdChart"><svg id="sdSvg" role="img"></svg><div class="ctip" id="sdTip" hidden></div></div>
+        <details class="days"><summary>Day by day</summary><div style="overflow-x:auto"><table><thead id="sdHead"><tr><th>Day</th><th>Min</th><th>Max</th><th>Average</th></tr></thead><tbody id="sdDays"></tbody></table></div></details>
+      </div>
+      <div class="tip" id="tip" hidden></div>
+      <div class="tl">
+      <div class="slbl" id="sLbl" hidden></div>
+      <div class="meas" id="meas" hidden><b>Measure</b><span id="mText">Click on the ground to add points.</span>
+        <div class="mb"><button class="btn" id="mUndo" type="button">Undo</button><button class="btn" id="mClear" type="button">Clear</button><button class="btn" id="mDone" type="button">Done</button></div></div>
+      <div class="card" id="card" hidden>
+        <button class="x" id="cardX" type="button" aria-label="Close">×</button>
+        <h2 id="cName"></h2><div class="path" id="cPath"></div><div class="desc" id="cDesc"></div>
+        <dl id="cInfo"></dl>
+        <button class="btn" id="cFly" type="button">Fly here</button>
+      </div>
+      </div>
+      <div class="msg" id="msg" hidden><div id="msgText"></div></div>
+      <div class="drop" id="drop" hidden>Drop a KML file to open it</div>
+      <button id="dataFab" type="button" aria-label="Open data and graphs">Data &amp; graphs</button>
+      <div class="status"><span id="credit">Imagery © Esri, Maxar, Earthstar Geographics (bundled around Sde Boker)</span><span id="pos"></span></div>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script>
+var FRESH=false;const PHONE=matchMedia("(max-width:760px),(pointer:coarse)").matches;
+{
+const R=6371008.8,rad=Math.PI/180,TILE={z:18,X0:156412,Y0:107414,NX:7,NY:6};
+// imagery rings, coarse to fine: zoom 15 (7 km radius), zoom 16 (about 4 km), zoom 17 (about 2.6 km), zoom 18 (the farm, about 0.9 km)
+const SETS=[{z:15,X0:19545,Y0:13420,NX:14,NY:14,ro:-4},{z:16,X0:39100,Y0:26850,NX:8,NY:8,ro:-3},{z:17,X0:78203,Y0:53704,NX:10,NY:10,ro:-2},{z:18,X0:156412,Y0:107414,NX:7,NY:6,ro:0}];
+const untile=(x,y,z=18)=>{const n=2**z;return[Math.atan(Math.sinh(Math.PI*(1-2*y/n)))/rad,x/n*360-180]};
+const TC=untile(TILE.X0+TILE.NX/2,TILE.Y0+TILE.NY/2);
+let O={lat:TC[0],lon:TC[1]};
+const toL=(lat,lon)=>[(lon-O.lon)*rad*R*Math.cos(O.lat*rad),(lat-O.lat)*rad*R]; // [east, north] metres
+const fromL=(e,n)=>[O.lat+n/(R*rad),O.lon+e/(R*rad*Math.cos(O.lat*rad))];
+const $=id=>document.getElementById(id),view=$('view');
+
+// scene
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));view.prepend(renderer.domElement);
+const scene=new THREE.Scene(),SKY=0x9fb6c9;scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,7000,22000);
+const camera=new THREE.PerspectiveCamera(45,1,.5,45000);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a7a60,.9));const sun=new THREE.DirectionalLight(0xffffff,.6);sun.position.set(-300,600,200);scene.add(sun);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.mouseButtons={LEFT:THREE.MOUSE.PAN,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
+controls.touches={ONE:THREE.TOUCH.PAN,TWO:THREE.TOUCH.DOLLY_ROTATE};
+controls.screenSpacePanning=false;controls.maxPolarAngle=Math.PI*.47;controls.minDistance=4;controls.maxDistance=18000;controls.enableDamping=true;controls.dampingFactor=.12;
+const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()});ro.observe(view);
+
+// ground: sand plane + bundled satellite tiles
+const ground=new THREE.Group();scene.add(ground);const loader=new THREE.TextureLoader();
+function buildGround(){
+ ground.clear();
+ const sand=new THREE.Mesh(new THREE.PlaneGeometry(40000,40000).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xb59f7c,depthWrite:false}));sand.position.y=-.06;sand.renderOrder=-6;ground.add(sand);
+ const c=toL(TC[0],TC[1]);if(Math.hypot(c[0],c[1])>30000){$('credit').textContent='No imagery bundled for this area';return}
+ $('credit').textContent='Imagery © Esri, Maxar, Earthstar Geographics (bundled around Sde Boker)';
+ const an=renderer.capabilities.getMaxAnisotropy();
+ SETS.filter(S=>!(PHONE&&S.z===15)).forEach(S=>{for(let i=0;i<S.NX;i++)for(let j=0;j<S.NY;j++){const X=S.X0+i,Y=S.Y0+j,nw=toL(...untile(X,Y,S.z)),se=toL(...untile(X+1,Y+1,S.z));
+  const mat=new THREE.MeshBasicMaterial({color:0xb59f7c,depthWrite:S.ro===0});
+  loader.load(`tiles/${S.z}_${X}_${Y}.jpg`,t=>{t.anisotropy=an;mat.map=t;mat.color.set(0xffffff);mat.needsUpdate=true});
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(se[0]-nw[0],nw[1]-se[1]).rotateX(-Math.PI/2),mat);m.position.set((nw[0]+se[0])/2,S.ro*.01,-(nw[1]+se[1])/2);m.renderOrder=S.ro;ground.add(m)}})}
+
+// KML parsing
+const kid=(el,n)=>el?[...el.children].find(c=>c.localName===n):null;
+const txt=(el,n)=>{const k=kid(el,n);return k?k.textContent.trim():''};
+const all=(el,n)=>[...el.getElementsByTagNameNS('*',n)];
+const kcol=(s,d)=>{s=(s||'').trim();return /^[0-9a-f]{8}$/i.test(s)?{a:parseInt(s.slice(0,2),16)/255,c:new THREE.Color('#'+s.slice(6,8)+s.slice(4,6)+s.slice(2,4))}:d};
+const crd=s=>s.trim().split(/\s+/).map(t=>t.split(',').map(Number)).filter(a=>a.length>=2&&isFinite(a[0])&&isFinite(a[1])).map(a=>[a[1],a[0]]);
+const W=new THREE.Color('#ffffff');
+function parseStyle(s){const ls=kid(s,'LineStyle'),ps=kid(s,'PolyStyle'),is=kid(s,'IconStyle');
+ return{line:kcol(txt(ls,'color'),{a:1,c:W}),width:parseFloat(txt(ls,'width'))||1,poly:kcol(txt(ps,'color'),{a:.35,c:W}),fill:txt(ps,'fill')!=='0',icon:kcol(txt(is,'color'),{a:1,c:new THREE.Color('#ffd84a')})}}
+const DEF=parseStyle(null);
+let nodes=[],root=null,feat=new THREE.Group(),pick=[],ptScale=1.5,sel=null;scene.add(feat);
+const PT=new THREE.CylinderGeometry(.3,.3,.9,8);PT.translate(0,.45,0);
+function parseKML(text,name){
+ const doc=new DOMParser().parseFromString(text,'application/xml');
+ if(doc.getElementsByTagName('parsererror').length||!all(doc,'kml').length&&!all(doc,'Document').length)throw new Error('This file is not readable KML.');
+ const styles={};all(doc,'Style').forEach(s=>{const id=s.getAttribute('id');if(id)styles[id]=parseStyle(s)});
+ all(doc,'StyleMap').forEach(m=>{const id=m.getAttribute('id'),p=[...m.children].find(p=>p.localName==='Pair'&&txt(p,'key')==='normal'),u=p&&txt(p,'styleUrl').replace(/^.*#/,'');if(id&&u&&styles[u])styles[id]=styles[u]});
+ nodes=[];
+ const mk=(kind,el,parent)=>{const on=txt(el,'visibility')!=='0',n={id:nodes.length,kind,name:txt(el,'name')||(kind==='pm'?'Untitled place':'Untitled folder'),parent,on,def:on,children:[],objs:[],inst:[]};nodes.push(n);if(parent)parent.children.push(n);return n};
+ const walk=(el,parent)=>{for(const c of el.children){
+  if(c.localName==='Folder'||c.localName==='Document')walk(c,mk('folder',c,parent));
+  else if(c.localName==='Placemark'){const n=mk('pm',c,parent);n.desc=txt(c,'description').replace(/<[^>]*>/g,' ').trim();
+   const su=txt(c,'styleUrl').replace(/^.*#/,'');n.style=kid(c,'Style')?parseStyle(kid(c,'Style')):(styles[su]||DEF);
+   n.geoms=[];all(c,'Polygon').forEach(p=>{const ob=all(p,'outerBoundaryIs')[0],outer=ob?crd(all(ob,'coordinates')[0]?.textContent||''):[];
+     if(outer.length>2)n.geoms.push({t:'poly',outer,inner:all(p,'innerBoundaryIs').map(ib=>crd(all(ib,'coordinates')[0]?.textContent||'')).filter(r=>r.length>2)})});
+   all(c,'LineString').forEach(l=>{const p=crd(all(l,'coordinates')[0]?.textContent||'');if(p.length>1)n.geoms.push({t:'line',pts:p})});
+   all(c,'Point').forEach(l=>{const p=crd(all(l,'coordinates')[0]?.textContent||'');if(p.length)n.geoms.push({t:'pt',p:p[0]})})}}};
+ const top=all(doc,'Document')[0]||doc.documentElement;root=mk('folder',top,null);if(!txt(top,'name'))root.name=name;walk(top,root);
+ return root}
+
+// build 3D objects
+function ribbon(pts,w,y,col,a,closed){const P=closed?pts.concat([pts[0]]):pts,pos=[];
+ for(let i=0;i<P.length-1;i++){const A=P[i],B=P[i+1],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1,nx=-dy/L*w/2,ny=dx/L*w/2;
+  const q=[[A[0]+nx,A[1]+ny],[A[0]-nx,A[1]-ny],[B[0]-nx,B[1]-ny],[B[0]+nx,B[1]+ny]].map(p=>[p[0],y,-p[1]]);pos.push(...q[0],...q[1],...q[2],...q[0],...q[2],...q[3])}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ return new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:col,transparent:a<1,opacity:a,side:THREE.DoubleSide}))}
+function thin(pts,y,col,a,closed){const g=new THREE.BufferGeometry().setFromPoints(pts.map(p=>new THREE.Vector3(p[0],y,-p[1])));
+ const m=new THREE.LineBasicMaterial({color:col,transparent:a<1,opacity:a});return closed?new THREE.LineLoop(g,m):new THREE.Line(g,m)}
+const labBox=$('labels');let labs=[],labOn=true;
+function addLabel(n,v,pri){const d=document.createElement('div');d.className='lbl';d.textContent=n.name;d.hidden=true;labBox.append(d);labs.push({n,v,pri,d,w:0})}
+function midOf(p){const L=lenOf(p);let acc=0;for(let i=1;i<p.length;i++){const s=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);if(acc+s>=L/2){const t=s?(L/2-acc)/s:0;return[p[i-1][0]+(p[i][0]-p[i-1][0])*t,p[i-1][1]+(p[i][1]-p[i-1][1])*t]}acc+=s}return p[0]}
+function build(){
+ feat.clear();pick=[];const groups=new Map();let layer=0;labBox.replaceChildren();labs=[];
+ nodes.filter(n=>n.kind==='pm').forEach(n=>{const st=n.style,add=o=>{o.userData.pm=n;n.objs.push(o);feat.add(o);pick.push(o)};
+  n.geoms.forEach(g=>{
+   if(g.t==='poly'){const outer=g.outer.map(p=>toL(...p));layer++;
+    const cx=outer.reduce((s,p)=>s+p[0],0)/outer.length,cy=outer.reduce((s,p)=>s+p[1],0)/outer.length;addLabel(n,new THREE.Vector3(cx,.3,-cy),areaOf(outer));
+    if(st.fill&&st.poly.a>0){const sh=new THREE.Shape(outer.map(p=>new THREE.Vector2(p[0],p[1])));g.inner.forEach(r=>sh.holes.push(new THREE.Path(r.map(p=>{const q=toL(...p);return new THREE.Vector2(q[0],q[1])}))));
+     const geo=new THREE.ShapeGeometry(sh);geo.rotateX(-Math.PI/2);const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:st.poly.c,transparent:true,opacity:st.poly.a,depthWrite:false,side:THREE.DoubleSide}));m.position.y=.05+layer*.003;add(m)}
+    if(st.line.a>0){add(thin(outer,.12,st.line.c,st.line.a,true));if(st.width>=3)add(ribbon(outer,st.width*.12,.11,st.line.c,st.line.a,true))}}
+   else if(g.t==='line'){const p=g.pts.map(q=>toL(...q));add(thin(p,.14,st.line.c,st.line.a,false));
+    if(st.width>=3){add(ribbon(p,st.width*.12,.13,st.line.c,st.line.a,false));const m=midOf(p);addLabel(n,new THREE.Vector3(m[0],.3,-m[1]),lenOf(p)*3)}}
+   else{const k=st.icon.c.getHexString()+'|'+n.parent.id;if(!groups.has(k))groups.set(k,{c:st.icon.c,items:[]});const q=toL(...g.p);groups.get(k).items.push({n,v:new THREE.Vector3(q[0],0,-q[1])})}})});
+ groups.forEach(G=>{const m=new THREE.InstancedMesh(PT,new THREE.MeshLambertMaterial({color:G.c}),G.items.length);m.frustumCulled=false;m.userData.items=G.items;
+  G.items.forEach((it,i)=>it.n.inst.push({m,i}));feat.add(m);pick.push(m)});
+ labs.sort((a,b)=>b.pri-a.pri);apply()}
+const pv=new THREE.Vector3();
+function drawLabels(){const w=view.clientWidth,h=view.clientHeight,placed=[];
+ labs.forEach(L=>{let show=labOn&&eff(L.n);
+  if(show){pv.copy(L.v).project(camera);show=pv.z<1&&Math.abs(pv.x)<1.05&&Math.abs(pv.y)<1.05}
+  if(show){const ww=L.d.offsetWidth;if(ww)L.w=ww;const wd=L.w||L.n.name.length*7+8,x=(pv.x+1)/2*w,y=(1-pv.y)/2*h,r=[x-wd/2-4,y-10,x+wd/2+4,y+10];
+   show=!placed.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]);if(show){placed.push(r);L.d.style.transform=`translate(${(x-wd/2).toFixed(1)}px,${(y-8).toFixed(1)}px)`}}
+  if(L.d.hidden===show)L.d.hidden=!show})}
+const dummy=new THREE.Object3D();
+const eff=n=>{for(let p=n;p;p=p.parent)if(!p.on)return false;return true};
+function apply(){const dirty=new Set();
+ nodes.forEach(n=>{if(n.kind!=='pm')return;const v=eff(n);n.objs.forEach(o=>o.visible=v);
+  n.inst.forEach(({m,i})=>{dummy.position.copy(m.userData.items[i].v);dummy.scale.setScalar(v?ptScale:0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);dirty.add(m)})});
+ dirty.forEach(m=>m.instanceMatrix.needsUpdate=true)}
+
+// geometry helpers for cards and fly-to
+function bounds(n){let b=null;const ext=p=>{const q=toL(...p);b=b?[Math.min(b[0],q[0]),Math.min(b[1],q[1]),Math.max(b[2],q[0]),Math.max(b[3],q[1])]:[q[0],q[1],q[0],q[1]]};
+ const go=x=>{if(x.kind==='pm')x.geoms.forEach(g=>g.t==='poly'?g.outer.forEach(ext):g.t==='line'?g.pts.forEach(ext):ext(g.p));else x.children.forEach(go)};go(n);return b}
+const areaOf=pts=>{let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];a+=p[0]*q[1]-q[0]*p[1]}return Math.abs(a/2)};
+const lenOf=pts=>pts.slice(1).reduce((s,p,i)=>s+Math.hypot(p[0]-pts[i][0],p[1]-pts[i][1]),0);
+const fmt=(v,d=0)=>v.toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d});
+
+// camera animation
+let anim=null;const sph=new THREE.Spherical();
+function goTo(target,dist,phi,theta,ms=700){const off=camera.position.clone().sub(controls.target);sph.setFromVector3(off);
+ const s0={t:controls.target.clone(),r:sph.radius,p:sph.phi,h:sph.theta},dh=((theta??s0.h)-s0.h+3*Math.PI)%(2*Math.PI)-Math.PI;
+ anim={t0:performance.now(),ms,from:s0,to:{t:target||s0.t,r:dist??s0.r,p:phi??s0.p,h:s0.h+dh}}}
+function stepAnim(now){if(!anim)return;let k=Math.min(1,(now-anim.t0)/anim.ms);k=k<.5?2*k*k:1-(-2*k+2)**2/2;const a=anim.from,b=anim.to;
+ controls.target.lerpVectors(a.t,b.t,k);sph.set(a.r+(b.r-a.r)*k,a.p+(b.p-a.p)*k,a.h+(b.h-a.h)*k);camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sph));if(k>=1)anim=null}
+function flyTo(n,ms){const b=bounds(n);if(!b)return;const c=new THREE.Vector3((b[0]+b[2])/2,0,-(b[1]+b[3])/2),ext=Math.max(b[2]-b[0],b[3]-b[1],30);
+ goTo(c,Math.min(6000,ext/Math.tan(camera.fov*rad/2)*.85+20),null,null,ms)}
+
+// selection card + marker
+const marker=new THREE.Group(),ring=new THREE.Mesh(new THREE.RingGeometry(1.1,1.6,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffd84a,side:THREE.DoubleSide}));
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,8,8).translate(0,4,0),new THREE.MeshBasicMaterial({color:0xffd84a}));ring.position.y=.2;marker.add(ring,beam);marker.visible=false;scene.add(marker);
+function pathOf(n){const a=[];for(let p=n.parent;p;p=p.parent)a.unshift(p.name);return a.join(' › ')}
+function select(n,at){sel=n;$('card').hidden=false;$('cName').textContent=n.name;$('cPath').textContent=pathOf(n);$('cDesc').textContent=n.desc||'';$('cDesc').hidden=!n.desc;
+ const rows=[];n.geoms.forEach(g=>{if(g.t==='poly'){const a=areaOf(g.outer.map(p=>toL(...p)));rows.push(['Area',`${fmt(a)} m² · ${fmt(a/1000,2)} dunam`])}
+  else if(g.t==='line')rows.push(['Length',`${fmt(lenOf(g.pts.map(p=>toL(...p))),1)} m`]);else rows.push(['Position',`${g.p[0].toFixed(6)}, ${g.p[1].toFixed(6)}`])});
+ const dl=$('cInfo');dl.replaceChildren();rows.forEach(r=>{const t=document.createElement('dt'),d=document.createElement('dd');t.textContent=r[0];d.textContent=r[1];dl.append(t,d)});
+ let p=at;if(!p){const b=bounds(n);p=b&&new THREE.Vector3((b[0]+b[2])/2,0,-(b[1]+b[3])/2)}if(p){marker.position.set(p.x,0,p.z);marker.visible=true}}
+$('cardX').onclick=()=>{$('card').hidden=true;marker.visible=false;sel=null};$('cFly').onclick=()=>sel&&flyTo(sel);
+
+// Places tree and search
+const tree=$('tree');
+const swatch=n=>{const s=document.createElement('span');s.className='sw';const st=n.style,g=n.geoms[0];s.style.background='#'+(g&&g.t==='pt'?st.icon.c:g&&g.t==='poly'&&st.fill?st.poly.c:st.line.c).getHexString();return s};
+function pmRow(n){const d=document.createElement('div');d.className='pm';const cb=document.createElement('input');cb.type='checkbox';cb.checked=n.on;cb.setAttribute('aria-label','Show '+n.name);
+ cb.onchange=()=>{n.on=cb.checked;apply();saveState()};const b=document.createElement('button');b.type='button';b.textContent=n.name;b.onclick=()=>{select(n);flyTo(n);closePanel()};d.append(cb,swatch(n),b);return d}
+const countPm=n=>n.kind==='pm'?1:n.children.reduce((s,c)=>s+countPm(c),0);
+function folderEl(n,depth){const det=document.createElement('details');det.open=depth<2&&countPm(n)<400||depth<1;const sm=document.createElement('summary');
+ const cb=document.createElement('input');cb.type='checkbox';cb.checked=n.on;cb.setAttribute('aria-label','Show '+n.name);cb.onclick=e=>e.stopPropagation();cb.onchange=()=>{n.on=cb.checked;apply();saveState()};
+ const nm=document.createElement('span');nm.textContent=n.name;const c=document.createElement('span');c.className='cnt';c.textContent=fmt(countPm(n));sm.append(cb,nm,c);det.append(sm);
+ const pms=n.children.filter(x=>x.kind==='pm');n.children.filter(x=>x.kind==='folder').forEach(f=>det.append(folderEl(f,depth+1)));
+ if(pms.length&&pms.length<=60)pms.forEach(p=>det.append(pmRow(p)));else if(pms.length){const m=document.createElement('div');m.className='more';m.textContent=`${fmt(pms.length)} places. Search to find one.`;det.append(m)}
+ return det}
+function renderTree(){tree.replaceChildren(folderEl(root,0))}
+$('q').oninput=()=>{const q=$('q').value.trim().toLowerCase();if(!q){renderTree();return}
+ const hits=nodes.filter(n=>n.kind==='pm'&&n.name.toLowerCase().includes(q));tree.replaceChildren();
+ const h=document.createElement('div');h.className='more';h.style.paddingLeft='8px';h.textContent=hits.length?`${fmt(hits.length)} found${hits.length>80?', showing 80':''}`:'Nothing found';tree.append(h);
+ hits.slice(0,80).forEach(n=>{const r=pmRow(n);r.classList.add('res');tree.append(r)})};
+
+// loading
+function msg(t){$('msg').hidden=!t;$('msgText').textContent=t||''}
+// remembered per file name: camera and the layers switched away from the file's defaults
+let curName='';const SKEY=()=>'vearth-v1|'+curName,pathKey=n=>pathOf(n)+' › '+n.name;
+function saveState(){if(!root)return;try{const ch={};nodes.forEach(n=>{if(n.on!==n.def)ch[pathKey(n)]=n.on});localStorage.setItem(SKEY(),JSON.stringify({t:controls.target.toArray(),p:camera.position.toArray(),ch}))}catch(e){}}
+function loadState(){try{return JSON.parse(localStorage.getItem(SKEY())||'null')}catch(e){return null}}
+function load(text,name){try{parseKML(text,name)}catch(e){msg(e.message);return}curName=name;
+ const b=bounds(root);if(!b){msg('This KML has no places with coordinates.');return}
+ const c=fromL((b[0]+b[2])/2,(b[1]+b[3])/2),t=toL(TC[0],TC[1]),d=Math.hypot(...toL(c[0],c[1]));
+ if(d>20000){O={lat:c[0],lon:c[1]}}else{O={lat:TC[0],lon:TC[1]}}
+ buildGround();build();if(SD)placeSensor();const st=loadState();
+ if(st&&st.ch){nodes.forEach(n=>{const k=pathKey(n);if(k in st.ch)n.on=!!st.ch[k]});apply()}
+ renderTree();msg('');$('fileName').textContent=name;$('card').hidden=true;marker.visible=false;
+ if(st&&Array.isArray(st.t)&&Array.isArray(st.p)&&st.t.concat(st.p).every(Number.isFinite)){controls.target.fromArray(st.t);camera.position.fromArray(st.p);return}
+ const bb=bounds(root),cc=new THREE.Vector3((bb[0]+bb[2])/2,0,-(bb[1]+bb[3])/2),ext=Math.max(bb[2]-bb[0],bb[3]-bb[1],60);
+ controls.target.copy(cc);camera.position.set(cc.x,ext*1.2,cc.z+ext*.9);flyTo(root,10)}
+controls.addEventListener('end',()=>saveState());
+function readFile(f){if(!f)return;if(/\.kmz$/i.test(f.name)){msg('KMZ is a zipped KML. Unzip it and open the .kml inside.');return}
+ const r=new FileReader();r.onload=()=>load(String(r.result),f.name);r.onerror=()=>msg('Could not read that file.');r.readAsText(f)}
+$('fileIn').onchange=e=>{readFile(e.target.files[0]);e.target.value=''};
+let dc=0;addEventListener('dragenter',e=>{e.preventDefault();dc++;$('drop').hidden=false});addEventListener('dragleave',()=>{if(--dc<=0){dc=0;$('drop').hidden=true}});
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();dc=0;$('drop').hidden=true;readFile(e.dataTransfer.files[0])});
+fetch('data/vineyard.kml?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{if(!FRESH)load(t,'Vineyard map.kml')}).catch(()=>{buildGround();$('fileName').textContent='No file open';msg('Open a KML file, or drop one here.');controls.target.set(0,0,0);camera.position.set(0,500,400)});
+
+// picking, readout, controls
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),gp=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3();
+const cv=renderer.domElement;let down=null;
+const setPtr=e=>{const r=cv.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera)};
+cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];anim=null});
+// field sensor: data from sensor.json (scripts/sensor_json.sh), shown as panel layers + a marker with live values
+const SL=[{k:'air',i:1,label:'Air temperature',u:'°C',d:1,on:true,col:'#ff9f43'},{k:'rh',i:2,label:'Air humidity',u:'%',d:0,on:false,col:'#9fd3ff'},
+ {k:'vwc',i:3,label:'Soil moisture, 30 cm',u:'% VWC',d:1,on:true,col:'#3ad0ff'},{k:'soil',i:4,label:'Soil temperature, 30 cm',u:'°C',d:1,on:false,col:'#ffd84a'},
+ {k:'ec',i:5,label:'Pore-water EC',u:'dS/m',d:2,on:false,col:'#c79bff'}];
+const SKEY2='vearth-sensor-v1';let SD=null,sPos=null,sPlace=false;
+try{const v=JSON.parse(localStorage.getItem('vearth-sensor-v1')||'null');if(v&&Number.isFinite(v.lat)&&Number.isFinite(v.lon))sPos=v;if(v&&v.on)SL.forEach(l=>{if(l.k in v.on)l.on=!!v.on[l.k]})}catch(e){}
+const sSave=()=>{try{localStorage.setItem(SKEY2,JSON.stringify({...(sPos||{}),on:Object.fromEntries(SL.map(l=>[l.k,l.on]))}))}catch(e){}};
+const sG=new THREE.Group();scene.add(sG);
+const sPost=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,3,12).translate(0,1.5,0),new THREE.MeshLambertMaterial({color:0x3ad0ff}));
+const sHalo=new THREE.Mesh(new THREE.CircleGeometry(12,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x3ad0ff,transparent:true,opacity:.42,depthWrite:false}));sHalo.position.y=.2;sG.add(sHalo,sPost);sG.visible=false;
+const sNode={kind:'pm',name:'Field sensor (TDR 30 cm + air)',parent:null,on:true,geoms:[],desc:''};sPost.userData.pm=sNode;
+const vwcCol=v=>{const t=Math.max(0,Math.min(1,(v-16)/8));return new THREE.Color().setHSL((25+t*180)/360,.75,.5)}; // 16 % dry floor brown/orange -> 24 % field capacity blue
+const fmtT=s=>{const d=new Date(s.replace(/Z?$/,''));return isNaN(d)?s:d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
+function spark(vals,col){const v=vals.filter(x=>x!==null);if(v.length<2)return'';const mn=Math.min(...v),mx=Math.max(...v),r=mx-mn||1,n=vals.length;let d='',pen=false;
+ vals.forEach((x,i)=>{if(x===null){pen=false;return}const X=(i/(n-1)*200).toFixed(1),Y=(33-(x-mn)/r*30).toFixed(1);d+=(pen?'L':'M')+X+' '+Y;pen=true});
+ return `<svg viewBox="0 0 200 36" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`}
+function renderSensor(){const box=$('sRows');box.replaceChildren();if(!SD){$('sUpd').textContent='no data';return}
+ const L=SD.latest||{};$('sUpd').textContent='reading '+fmtT(L.t||'');
+ SL.forEach(l=>{const vals=SD.hours.map(h=>h[l.i]),ok=vals.filter(x=>x!==null),row=document.createElement('div');row.className='srow';
+  const cb=document.createElement('input');cb.type='checkbox';cb.checked=l.on;cb.setAttribute('aria-label','Show '+l.label+' on the map');cb.onchange=()=>{l.on=cb.checked;sSave();updSensor()};
+  const op=document.createElement('button');op.type='button';op.className='sopen';op.setAttribute('aria-label',`Open the ${l.label} graph`);op.onclick=()=>openDetail(l);
+  const nm=document.createElement('span');nm.textContent=l.label;const v=document.createElement('span');v.className='v';
+  v.textContent=L[l.k]==null?'–':`${(+L[l.k]).toFixed(l.d)} ${l.u}`;op.append(nm,v);
+  op.insertAdjacentHTML('beforeend',spark(vals,l.col));const mm=document.createElement('div');mm.className='mm';
+  const a=document.createElement('span'),b=document.createElement('span');a.textContent=ok.length?`14 days: ${Math.min(...ok).toFixed(l.d)}–${Math.max(...ok).toFixed(l.d)}`:'';b.className='go';b.textContent='Open graph ›';mm.append(a,b);op.append(mm);row.append(cb,op);box.append(row)});
+ chillRow(box);updSensor()}
+// detail graph for one sensor layer: range buttons, stats, line chart with crosshair, reference lines, day-by-day table
+const REF={vwc:{band:[22,24,'field capacity 22–24 %'],line:[16,'dry floor 16 %']},ec:{line:[4,'irrigate above 4 dS/m']}};
+const RANGES=[[24,'24 h'],[72,'3 days'],[168,'7 days'],[336,'14 days']];let det=null;
+const hDate=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10),+s.slice(11,13));
+function nice(lo,hi,n){const span=hi-lo||Math.abs(hi)||1,raw=span/n,p=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(m=>m*p).find(m=>m>=raw);return{lo:Math.floor(lo/st)*st,hi:Math.ceil(hi/st)*st,st}}
+function openDetail(l){det={l,h:det&&det.l===l?det.h:168};$('sdet').hidden=false;setHead(['Day','Min','Max','Average']);
+ $('sdSeg').replaceChildren(...RANGES.map(([h,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',String(h===det.h));b.onclick=()=>{det.h=h;openDetail(l)};return b}));
+ const L=SD.latest||{};$('sdTitle').textContent=l.label;$('sdNow').textContent=L[l.k]==null?'–':`${(+L[l.k]).toFixed(l.d)} ${l.u}`;$('sdWhen').textContent='latest reading '+fmtT(L.t||'');
+ const end=hDate(SD.hours[SD.hours.length-1][0]).getTime(),from=end-(det.h-1)*3600e3;
+ det.pts=SD.hours.map(r=>({t:hDate(r[0]).getTime(),v:r[l.i]})).filter(p=>p.t>=from&&p.v!==null);
+ const P=det.pts,f=v=>`${v.toFixed(l.d)} ${l.u}`,stats=$('sdStats');stats.replaceChildren();
+ if(P.length){const mn=P.reduce((a,b)=>b.v<a.v?b:a),mx=P.reduce((a,b)=>b.v>a.v?b:a),avg=P.reduce((s,p)=>s+p.v,0)/P.length,ch=P[P.length-1].v-P[0].v;
+  const when=t=>new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  [[f(mn.v),'lowest, '+when(mn.t)],[f(mx.v),'highest, '+when(mx.t)],[f(avg),'average'],[(ch>=0?'+':'−')+f(Math.abs(ch)),'change over the range']].forEach(([a,b])=>{const d=document.createElement('div'),x=document.createElement('b'),y=document.createElement('span');x.textContent=a;y.textContent=b;d.append(x,y);stats.append(d)})}
+ const byDay=new Map();P.forEach(p=>{const k=new Date(p.t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});const o=byDay.get(k)||{mn:Infinity,mx:-Infinity,s:0,n:0};o.mn=Math.min(o.mn,p.v);o.mx=Math.max(o.mx,p.v);o.s+=p.v;o.n++;byDay.set(k,o)});
+ const tb=$('sdDays');tb.replaceChildren(...[...byDay].reverse().map(([k,o])=>{const tr=document.createElement('tr');[k,o.mn.toFixed(l.d),o.mx.toFixed(l.d),(o.s/o.n).toFixed(l.d)].forEach(c=>{const td=document.createElement('td');td.textContent=c;tr.append(td)});return tr}));
+ $('sdSvg').setAttribute('aria-label',`${l.label}, last ${RANGES.find(r=>r[0]===det.h)[1]}, hourly`);drawDetail()}
+function drawDetail(){if(!det||$('sdet').hidden)return;const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=box.clientHeight,P=det.pts,l=det.l;
+ if(!W||!H)return;if(P.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No readings in this range</text>`;return}
+ const m={l:46,r:16,t:14,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b,ref=REF[l.k]||{};
+ let lo=Math.min(...P.map(p=>p.v)),hi=Math.max(...P.map(p=>p.v));if(ref.band){lo=Math.min(lo,ref.band[0]);hi=Math.max(hi,ref.band[1])}if(ref.line){lo=Math.min(lo,ref.line[0]);hi=Math.max(hi,ref.line[0])}
+ const Y=nice(lo,hi,H<260?4:5),t0=P[0].t,t1=P[P.length-1].t,x=t=>m.l+(t-t0)/((t1-t0)||1)*iw,y=v=>m.t+ih-(v-Y.lo)/((Y.hi-Y.lo)||1)*ih;
+ let g='';for(let v=Y.lo;v<=Y.hi+Y.st/2;v+=Y.st){const yy=y(v).toFixed(1);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy}" y2="${yy}" stroke="#26323c" stroke-width="1"/><text x="${m.l-8}" y="${+yy+4}" text-anchor="end">${+v.toFixed(3)}</text>`}
+ const dayMs=864e5,short=det.h<=24,step=short?(W<520?6:3)*3600e3:Math.max(1,Math.ceil((t1-t0)/dayMs*58/iw))*dayMs;let tk=new Date(t0);short?tk.setMinutes(0,0,0):tk.setHours(0,0,0,0);let tt=tk.getTime();if(tt<t0)tt+=short?3600e3:dayMs;
+ if(short)while(new Date(tt).getHours()%(step/3600e3))tt+=3600e3;
+ for(;tt<=t1;tt+=step){const xx=x(tt).toFixed(1),d=new Date(tt);g+=`<line x1="${xx}" x2="${xx}" y1="${m.t+ih}" y2="${m.t+ih+4}" stroke="#4a5865"/><text x="${xx}" y="${H-8}" text-anchor="middle">${short?String(d.getHours()).padStart(2,'0')+':00':d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</text>`}
+ if(ref.band)g+=`<rect x="${m.l}" y="${y(ref.band[1]).toFixed(1)}" width="${iw}" height="${(y(ref.band[0])-y(ref.band[1])).toFixed(1)}" fill="rgba(58,208,255,.12)"/><text x="${W-m.r-6}" y="${(y(ref.band[1])+14).toFixed(1)}" text-anchor="end" style="fill:#9fdcf2">${ref.band[2]}</text>`;
+ if(ref.line)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(ref.line[0]).toFixed(1)}" y2="${y(ref.line[0]).toFixed(1)}" stroke="#e0a458" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W-m.r-6}" y="${(y(ref.line[0])-6).toFixed(1)}" text-anchor="end" style="fill:#e8c08a">${ref.line[1]}</text>`;
+ let d='';P.forEach((p,i)=>{d+=(i&&p.t-P[i-1].t<=(det.gap||3*3600e3)?'L':'M')+x(p.t).toFixed(1)+' '+y(p.v).toFixed(1)});
+ g+=`<path d="${d}" fill="none" stroke="${l.col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+ g+=`<line id="sdCross" y1="${m.t}" y2="${m.t+ih}" stroke="#e9eef2" stroke-width="1" visibility="hidden"/><circle id="sdDot" r="4.5" fill="${l.col}" stroke="#12191f" stroke-width="2" visibility="hidden"/>`;
+ g+=`<rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" id="sdHit"/>`;svg.innerHTML=g;
+ const hitR=$('sdHit'),cr=$('sdCross'),dot=$('sdDot'),tipE=$('sdTip');
+ const mv=e=>{const r=svg.getBoundingClientRect(),px=e.clientX-r.left,t=t0+(px-m.l)/iw*(t1-t0);let b=P[0];for(const p of P)if(Math.abs(p.t-t)<Math.abs(b.t-t))b=p;
+  const X=x(b.t),Yv=y(b.v);cr.setAttribute('x1',X);cr.setAttribute('x2',X);cr.setAttribute('visibility','visible');dot.setAttribute('cx',X);dot.setAttribute('cy',Yv);dot.setAttribute('visibility','visible');
+  tipE.textContent=`${det.daily?new Date(b.t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):new Date(b.t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${b.v.toFixed(l.d)} ${l.u}${b.day!=null?` (that day ${b.day>=0?'+':''}${b.day.toFixed(l.d)})`:''}`;tipE.hidden=false;
+  const tw=tipE.offsetWidth;tipE.style.transform=`translate(${Math.round(Math.min(Math.max(X-tw/2,0),W-tw))}px,${Math.round(Math.max(0,Yv-44))}px)`};
+ const out=()=>{cr.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden');tipE.hidden=true};
+ hitR.addEventListener('pointermove',mv);hitR.addEventListener('pointerdown',mv);hitR.addEventListener('pointerleave',out)}
+// chill 2026-27, by day (sensor.json "chill", from scripts/sensor_json.sh): Utah units, chill hours 0-7.2 C, chill portions (Dynamic model)
+// owner's cold units: each hour under 7.2 °C +1, each hour above 18 °C −1, netted within the same day and never below 0 for a day
+const CM=[{i:2,k:'chillH',label:'Cold units (under 7.2 °C +1, above 18 °C −1)',short:'cold units',u:'units',d:0,v:r=>Math.max(0,r[2]-(r[7]||0))}];
+REF.chillU={line:[0,'0 units']};
+function setHead(cols){const tr=document.createElement('tr');cols.forEach(c=>{const th=document.createElement('th');th.textContent=c;tr.append(th)});$('sdHead').replaceChildren(tr)}
+const chillDays=()=>(SD&&SD.chill&&Array.isArray(SD.chill.days))?SD.chill.days:[];
+const chillTot=m=>chillDays().reduce((s,r)=>s+m.v(r),0);
+const startTxt=()=>{const s=SD&&SD.chill&&SD.chill.start;return s?new Date(s+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):''};
+function chillRow(box){const D=chillDays();if(!D.length)return;const row=document.createElement('div');row.className='srow';
+ const pad=document.createElement('span');pad.style.width='16px';
+ const op=document.createElement('button');op.type='button';op.className='sopen';op.setAttribute('aria-label','Open the cold units graph for the 2026–27 season');op.onclick=()=>openChill(0);
+ const nm=document.createElement('span');nm.textContent='Cold units 2026–27';const v=document.createElement('span');v.className='v';v.textContent=`${chillTot(CM[0]).toFixed(0)} units`;op.append(nm,v);
+ let c=0;op.insertAdjacentHTML('beforeend',spark(D.map(r=>c+=CM[0].v(r)),'#7fd1ff'));
+ const mm=document.createElement('div');mm.className='mm';const a=document.createElement('span'),b=document.createElement('span');
+ a.textContent=`<7.2 °C +1 · >18 °C −1 per day, since ${startTxt()}`;b.className='go';b.textContent='Open by day ›';mm.append(a,b);op.append(mm);row.append(pad,op);box.append(row)}
+function openChill(mi){const m=CM[mi],D=chillDays();$('sdet').hidden=false;
+  $('sdSeg').replaceChildren(...(CM.length<2?[]:CM).map((x,j)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-pressed',String(j===mi));b.onclick=()=>openChill(j);return b}));
+ let cum=0;const pts=D.map(r=>{cum+=m.v(r);return{t:hDate(r[0]+'T00').getTime(),v:cum,day:m.v(r)}});
+ det={l:{k:m.k,label:'Cold units 2026–27',u:m.u,d:m.d,col:'#7fd1ff'},h:9999,gap:36*3600e3,daily:true,pts};
+ $('sdTitle').textContent='Cold units 2026–27';$('sdNow').textContent=`${cum.toFixed(m.d)} ${m.u}`;
+ $('sdWhen').textContent=`Each hour under 7.2 °C +1, each hour above 18 °C −1, netted per day (a day never goes below 0). Season total since ${startTxt()}, from the sensor's hourly air temperature.`;
+ const f=v=>`${v.toFixed(m.d)} ${m.u}`,stats=$('sdStats');stats.replaceChildren();
+ if(D.length){const last7=D.slice(-7).reduce((s,r)=>s+m.v(r),0),best=D.reduce((a,r)=>m.v(r)>m.v(a)?r:a),miss=D.reduce((s,r)=>s+(24-r[4]),0);
+  const dd=s=>new Date(s+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  [[(last7>=0?'+':'−')+f(Math.abs(last7)),'last 7 days'],[f(m.v(best)),'best day, '+dd(best[0])],[`${D.length} days`,`counted${miss>0?`, ${miss} hours without data`:''}`]].forEach(([a,b])=>{const d=document.createElement('div'),x=document.createElement('b'),y=document.createElement('span');x.textContent=a;y.textContent=b;d.append(x,y);stats.append(d)})}
+ setHead(['Day','Hours <7.2 °C','Hours >18 °C','That day','Season total','Air min °C','Air max °C']);let run=0;const rows=D.map(r=>{run+=m.v(r);return[new Date(r[0]+'T00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}),String(r[2]),String(r[7]??'–'),m.v(r).toFixed(m.d),run.toFixed(m.d),(+r[5]).toFixed(1),(+r[6]).toFixed(1)]}).reverse();
+ $('sdDays').replaceChildren(...rows.map(cs=>{const tr=document.createElement('tr');cs.forEach(c=>{const td=document.createElement('td');td.textContent=c;tr.append(td)});return tr}));
+ $('sdSvg').setAttribute('aria-label',`Cold hours under 7.2 °C, 2026–27, season total by day`);drawDetail()}
+const detRO=new ResizeObserver(()=>drawDetail());detRO.observe($('sdChart'));
+$('sdX').onclick=()=>{$('sdet').hidden=true};addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sdet').hidden)$('sdet').hidden=true});
+function placeSensor(){if(!sPos||sPos.guess){const b=root&&bounds(root);const c=b?fromL((b[0]+b[2])/2,(b[1]+b[3])/2):[TC[0],TC[1]];sPos={lat:c[0],lon:c[1],guess:true}}
+ const q=toL(sPos.lat,sPos.lon);sG.position.set(q[0],0,-q[1]);sNode.geoms=[{t:'pt',p:[sPos.lat,sPos.lon]}];updSensor()}
+function updSensor(){sG.visible=!!SD;if(!SD)return;const L=SD.latest||{},vw=SL.find(l=>l.k==='vwc');sHalo.visible=vw.on&&L.vwc!=null;if(L.vwc!=null)sHalo.material.color.copy(vwcCol(L.vwc));
+ sNode.desc=SL.filter(l=>L[l.k]!=null).map(l=>`${l.label}: ${(+L[l.k]).toFixed(l.d)} ${l.u}`).join(' · ')+` · reading ${fmtT(L.t||'')}`+(sPos&&sPos.guess?' · position not set yet':'')}
+const sLbl=$('sLbl'),sv=new THREE.Vector3();
+function drawSensorLabel(){const L=SD&&SD.latest,on=SL.filter(l=>l.on&&L&&L[l.k]!=null),cu=chillDays().length?`Cold units since ${startTxt()}: ${chillTot(CM[0]).toFixed(0)}`:'';if(!SD||(!on.length&&!cu)){sLbl.hidden=true;return}
+ if($('sdet').hidden===false&&innerWidth<760){sLbl.hidden=true;return}
+ const t=['Field sensor · '+fmtT(L.t||''),...on.map(l=>`${l.label.split(',')[0]} ${(+L[l.k]).toFixed(l.d)} ${l.u}`),cu].filter(Boolean).join('\n');if(sLbl.textContent!==t){sLbl.textContent=t;sLbl.style.whiteSpace='pre'}
+ sLbl.hidden=false}
+$('sMove').onclick=()=>{sPlace=!sPlace;$('sMove').textContent=sPlace?'Tap the map where the sensor is…':'Place the sensor on the map';$('sMove').classList.toggle('pri',sPlace);if(sPlace)closePanel()};
+fetch('data/sensor.json?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{if(!j||!Array.isArray(j.hours))throw 0;if(FRESH)return;SD=j;lastFetch=Date.now();renderSensor();placeSensor();showAge()}).catch(()=>{$('sUpd').textContent='no data';$('sMove').hidden=true});
+function pickAt(){ray.params.Line.threshold=Math.max(.3,camera.position.distanceTo(controls.target)*.006);
+ const hs=ray.intersectObjects(pick.filter(o=>o.visible).concat(sG.visible?[sPost]:[]),false);
+ const h=hs.find(x=>x.object.isInstancedMesh?x.object.userData.items[x.instanceId]&&eff(x.object.userData.items[x.instanceId].n):true);
+ return h?{n:h.object.isInstancedMesh?h.object.userData.items[h.instanceId].n:h.object.userData.pm,p:h.point}:null}
+cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5){down=null;return}down=null;setPtr(e);
+ if(sPlace){if(ray.ray.intersectPlane(gp,hit)){const p=fromL(hit.x,-hit.z);sPos={lat:p[0],lon:p[1]};sSave();placeSensor()}$('sMove').onclick();return}
+ if(meas.on){if(ray.ray.intersectPlane(gp,hit)){meas.pts.push([hit.x,-hit.z]);drawMeas()}return}
+ const h=pickAt();if(!h){$('card').hidden=true;marker.visible=false;sel=null;return}select(h.n,h.p)});
+let hov=null;const tip=$('tip');
+cv.addEventListener('pointermove',e=>{hov={x:e.clientX,y:e.clientY,dirty:true};setPtr(e);if(ray.ray.intersectPlane(gp,hit)){const p=fromL(hit.x,-hit.z);$('pos').textContent=`${p[0].toFixed(6)}, ${p[1].toFixed(6)} · eye ${fmt(camera.position.y)} m`}});
+cv.addEventListener('pointerleave',()=>{hov=null;tip.hidden=true});
+function hover(){if(!hov||!hov.dirty)return;hov.dirty=false;if(down||meas.on||e2e()){tip.hidden=true;return}
+ const r=cv.getBoundingClientRect();ptr.set((hov.x-r.left)/r.width*2-1,-(hov.y-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);
+ const h=pickAt();if(!h){tip.hidden=true;return}tip.textContent=h.n.name;tip.style.transform=`translate(${Math.round(hov.x-r.left+14)}px,${Math.round(hov.y-r.top+14)}px)`;tip.hidden=false}
+const e2e=()=>matchMedia('(hover:none)').matches;
+// ruler: click points on the ground; distance along them, area when closed
+const meas={on:false,pts:[]},mg=new THREE.Group();scene.add(mg);
+const mDot=new THREE.SphereGeometry(.5,12,8),mDotMat=new THREE.MeshBasicMaterial({color:0xffd84a,depthTest:false}),mLine=new THREE.LineBasicMaterial({color:0xffd84a,depthTest:false});
+function drawMeas(){mg.clear();const P=meas.pts,V=p=>new THREE.Vector3(p[0],.3,-p[1]);
+ if(P.length>1)mg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(P.map(V)),mLine));
+ if(P.length>2)mg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(P[P.length-1]),V(P[0])]),new THREE.LineDashedMaterial({color:0xffd84a,dashSize:2,gapSize:2,depthTest:false})).computeLineDistances());
+ P.forEach(p=>{const s=new THREE.Mesh(mDot,mDotMat);s.position.copy(V(p));mg.add(s)});mg.children.forEach(c=>c.renderOrder=10);
+ const L=lenOf(P),A=P.length>2?areaOf(P):0;
+ $('mText').textContent=P.length<2?'Click on the ground to add points.':`Distance ${fmt(L,1)} m`+(A?` · closed area ${fmt(A)} m² (${fmt(A/1000,2)} dunam)`:'')}
+function setMeas(on){meas.on=on;$('meas').hidden=!on;$('ruler').classList.toggle('on',on);if(!on)meas.pts=[];drawMeas();if(on){$('card').hidden=true;marker.visible=false}}
+$('ruler').onclick=()=>setMeas(!meas.on);$('mUndo').onclick=()=>{meas.pts.pop();drawMeas()};$('mClear').onclick=()=>{meas.pts=[];drawMeas()};$('mDone').onclick=()=>setMeas(false);
+$('labOn').onchange=e=>{labOn=e.target.checked};
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+$('north').onclick=()=>goTo(null,null,null,0,500);
+$('tilt').onclick=()=>{sph.setFromVector3(camera.position.clone().sub(controls.target));goTo(null,null,sph.phi<.2?Math.PI*.33:.001,null,500)};
+$('home').onclick=()=>root&&flyTo(root);
+$('ptSize').oninput=e=>{ptScale=+e.target.value;apply()};
+const main=$('main'),pb=$('placesBtn');function closePanel(){main.classList.remove('open');pb.setAttribute('aria-expanded','false')}
+pb.onclick=()=>{const o=main.classList.toggle('open');pb.setAttribute('aria-expanded',String(o))};
+const needle=$('needle'),tiltBtn=$('tilt');
+renderer.setAnimationLoop(now=>{stepAnim(now);controls.update();const az=controls.getAzimuthalAngle();needle.style.transform=`rotate(${az}rad)`;
+ tiltBtn.textContent=controls.getPolarAngle()<.2?'3D':'2D';const d=camera.position.distanceTo(controls.target);beam.scale.y=ring.scale.x=ring.scale.z=Math.max(.6,d/150);beam.scale.x=beam.scale.z=Math.max(1,d/150);
+ mg.children.forEach(c=>{if(c.isMesh)c.scale.setScalar(Math.max(1,d/120))});
+ sPost.scale.setScalar(Math.max(1,d/250));
+ renderer.render(scene,camera);drawLabels();drawSensorLabel();hover()});
+$("dataFab").onclick=()=>{main.classList.add("open");pb.setAttribute("aria-expanded","true")};$("sheetX").onclick=()=>closePanel();
+renderer.domElement.addEventListener("pointerdown",()=>{if(innerWidth<760&&main.classList.contains("open"))closePanel()});
+// Website: data/sensor.json and data/vineyard.kml are rebuilt every hour by the GitHub workflow (.github/workflows/update.yml).
+// Fetch them fresh on open, when the app comes back to the screen after 5 minutes, and on Refresh.
+const sync=$('sync'),syncBtn=$('syncBtn');let lastFetch=0;
+function setSync(t,cls){sync.textContent=t;sync.title=t;sync.className='sync'+(cls?' '+cls:'')}
+function showAge(){if(!SD)return;const u=new Date(SD.updated||0);if(isNaN(u)){setSync('');return}
+ const min=Math.round((Date.now()-u)/60000),ago=min<2?'just now':min<90?min+' min ago':Math.round(min/60)+' h ago';
+ setSync('Sensor data updated '+ago,min>180?'warn':'ok')}
+async function refetch(){syncBtn.disabled=true;setSync('Checking for new data…');
+ try{const r=await fetch('data/sensor.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();
+  if(j&&Array.isArray(j.hours)){FRESH=true;SD=j;renderSensor();placeSensor();$('sMove').hidden=false}lastFetch=Date.now();showAge()}
+ catch(e){setSync('No connection: showing the last saved data','warn')}finally{syncBtn.disabled=false}}
+syncBtn.hidden=false;syncBtn.textContent='Refresh';syncBtn.onclick=refetch;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastFetch>5*60e3)refetch()});
+setInterval(showAge,60000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

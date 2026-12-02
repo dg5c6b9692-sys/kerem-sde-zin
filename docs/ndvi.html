@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kerem Sde Zin NDVI</title>
+<meta name="description" content="NDVI of the Kerem Sde Zin vineyard from Sentinel-2, by block and by date.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#18212a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a field-monitoring sheet for one grower
+   IDEA a satellite crop-monitoring report: the season curve per block, the latest NDVI map of the plot
+   PICTURE the NDVI line chart per block since planting, with the plot's NDVI image beside or under it
+   COLOUR the app's night chrome #10161b/#18212a, ink #e9eef2; block colours as on the map: vineyard white, Petit Verdot #ff5ca8, Barbera #e0ff6a, apricots #3ee0d0
+   TYPE Inter
+   LAYOUT laptop: finding + tiles on top, chart 2/3 + image 1/3; phone: finding, tiles, chart, image, table */
+:root{color-scheme:dark;--bg:#10161b;--panel:#18212a;--card:#1b252e;--line:#2a3640;--ink:#e9eef2;--mute:#97a6b2;--acc:#5cb8ff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+header{display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));padding-top:calc(10px + env(safe-area-inset-top,0px));background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font:700 18px/1 Inter,sans-serif;margin:0;white-space:nowrap}
+header .sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:#1f2a34;color:var(--ink);font:600 14px Inter,sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+.find{font:700 clamp(24px,3.6vw,36px)/1.15 Inter,sans-serif;letter-spacing:-.02em;margin:4px 0 6px}
+.sub{color:var(--mute);margin:0 0 16px;font-size:15px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:10px;margin-bottom:18px}
+.tile{background:var(--card);border-radius:12px;padding:10px 14px;border-left:4px solid var(--c)}
+.tile .n{font-size:14px;color:var(--mute)}
+.tile .v{font:700 26px/1.1 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.tile .d{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{font:700 18px/1.25 Inter,sans-serif;margin:0 0 4px}
+.card .hint{color:var(--mute);font-size:13px;margin:0 0 10px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.seg button{min-height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:#1f2a34;color:var(--ink);font:600 13px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#10161b;border-color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-bottom:6px}
+.legend label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.legend input{width:16px;height:16px;accent-color:var(--acc)}
+.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;background:var(--c)}
+.chart{position:relative;height:clamp(260px,44vh,400px)}
+.chart svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.chart text{font:12px Inter,sans-serif;fill:var(--mute)}
+.tip{position:absolute;left:0;top:0;padding:7px 10px;border-radius:8px;background:#0b1014;border:1px solid var(--line);font-size:13px;line-height:1.45;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tip b{display:block;margin-bottom:2px}
+.tip i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.mapbox{position:relative;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:432/368}
+.mapbox img,.mapbox svg{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.mapbox svg text{font:600 12px Inter,sans-serif;fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,.8);stroke-width:3px}
+.slider{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin:10px 0 4px}
+.slider input{width:100%;accent-color:var(--acc)}
+.slider button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#1f2a34;color:var(--ink);font-size:18px;cursor:pointer}
+.mdate{font:700 16px Inter,sans-serif;text-align:center}
+.scale{height:10px;border-radius:5px;background:linear-gradient(90deg,#a50026,#d73027,#f46d43,#fdae61,#fee08b,#ffffbf,#d9ef8b,#a6d96a,#66bd63,#1a9850,#006837);margin-top:10px}
+.scalel{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.mvals{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 8px;font-size:14px;margin-top:10px;font-variant-numeric:tabular-nums}
+.mvals i{width:10px;height:10px;border-radius:3px;background:var(--c);align-self:center}
+.mvals span:nth-child(3n){text-align:right;font-weight:600}
+.tablecard{margin-top:16px}
+.tw{overflow-x:auto;max-height:420px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:500;position:sticky;top:0;background:var(--panel)}
+.notes{color:var(--mute);font-size:14px;margin-top:18px;max-width:72ch}
+.notes p{margin:0 0 8px}
+.msg{padding:40px 0;text-align:center;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}}
+</style>
+</head>
+<body>
+<header><a class="btn" href="./" aria-label="Back to the map">‹ Map</a><h1>NDVI</h1><span class="sp"></span><button class="btn" id="reload" type="button">Refresh</button></header>
+<div class="wrap">
+  <div class="msg" id="msg">Loading satellite data…</div>
+  <div id="main" hidden>
+    <p class="find" id="find"></p>
+    <p class="sub" id="sub"></p>
+    <div class="tiles" id="tiles"></div>
+    <div class="grid">
+      <section class="card" aria-labelledby="chT">
+        <h2 id="chT">NDVI by block</h2>
+        <p class="hint">Mean of each block on every clear Sentinel-2 pass. Higher means more green leaf cover.</p>
+        <div class="seg" id="range" role="group" aria-label="Time range"></div>
+        <div class="legend" id="legend"></div>
+        <div class="chart" id="chart"><svg id="svg" role="img" aria-label="NDVI by block over time"></svg><div class="tip" id="tip" hidden></div></div>
+      </section>
+      <section class="card" aria-labelledby="mapT">
+        <h2 id="mapT">NDVI map</h2>
+        <p class="hint">Each square is one 10 m satellite pixel. Outlines: the blocks.</p>
+        <div class="mapbox"><img id="mimg" alt="NDVI image of the farm"><svg id="msvg" viewBox="0 0 432 368" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+        <div class="slider"><button id="prev" type="button" aria-label="Earlier pass">‹</button><input id="mslide" type="range" min="0" max="0" value="0" aria-label="Pass date"><button id="next" type="button" aria-label="Later pass">›</button></div>
+        <div class="mdate" id="mdate"></div>
+        <div class="scale" aria-hidden="true"></div><div class="scalel"><span>bare soil</span><span id="sMid"></span><span>dense green</span></div>
+        <div class="mvals" id="mvals"></div>
+      </section>
+    </div>
+    <section class="card tablecard" aria-labelledby="tT">
+      <h2 id="tT">All clear passes</h2>
+      <div class="tw"><table><thead><tr><th>Date</th><th>Vineyard</th><th>Petit Verdot</th><th>Barbera</th><th>Apricots</th><th>Cloud on plot</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+    <div class="notes">
+      <p><b>What NDVI shows.</b> It compares near-infrared with red light: bare desert soil sits around 0.05–0.15, and green leaf pushes it up (dense canopy 0.6+). Values here mix vines and the soil between rows, so they are best used for the trend through the season and to compare blocks.</p>
+      <p><b>Limits.</b> One Sentinel-2 pixel is 10 × 10 m, more than three of your 3 m rows, so single vines and the narrow Colombard and fruit-tree rows are not separate here. Passes with more than 10 % of the plot under cloud or cloud shadow are left out.</p>
+      <p id="src"></p>
+    </div>
+  </div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const Z=[{id:'plot',label:'Whole vineyard',col:'#e9eef2'},{id:'pv',label:'Petit Verdot',col:'#ff5ca8'},{id:'ba',label:'Barbera',col:'#e0ff6a'},{id:'ap',label:'Apricots',col:'#3ee0d0'}];
+const on={plot:true,pv:true,ba:true,ap:true};try{Object.assign(on,JSON.parse(localStorage.getItem('ndvi-on')||'{}'))}catch(e){}
+let D=null,P=[],range=365,mi=0;
+const dt=s=>new Date(s+'T12:00:00');
+const fd=(s,o={day:'numeric',month:'short',year:'numeric'})=>dt(s).toLocaleDateString('en-GB',o);
+const f3=v=>v==null?'–':(+v).toFixed(2);
+const RANGES=[[92,'3 months'],[182,'6 months'],[365,'1 year'],[99999,'Since planting']];
+function nice(lo,hi,n){const span=hi-lo||.1,raw=span/n,p=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(m=>m*p).find(m=>m>=raw);return{lo:Math.floor(lo/st)*st,hi:Math.ceil(hi/st)*st,st}}
+// value nearest in time before a date (for "change in 30 days")
+function before(id,days){const L=P[P.length-1],t=dt(L.date)-days*864e5;let b=null;for(const p of P){if(dt(p.date)<=t&&p.z[id])b=p}return b}
+function summary(){const L=P[P.length-1],z=L.z;
+ const pv=z.pv&&z.pv.mean,ba=z.ba&&z.ba.mean,diff=pv!=null&&ba!=null?ba-pv:null;
+ $('find').textContent=`Vineyard NDVI ${f3(z.plot&&z.plot.mean)} on ${fd(L.date,{day:'numeric',month:'short'})}`+(diff!=null&&Math.abs(diff)>=.005?`: Barbera ${diff>0?'above':'below'} Petit Verdot by ${Math.abs(diff).toFixed(2)}`:'');
+ const b=before('plot',30),ch=b?z.plot.mean-b.z.plot.mean:null;
+ $('sub').textContent=`Latest clear Sentinel-2 pass ${fd(L.date)}`+(ch!=null?` · ${ch>=0?'up':'down'} ${Math.abs(ch).toFixed(2)} from ${fd(b.date,{day:'numeric',month:'short'})}`:'')+` · ${P.length} clear passes since ${fd(P[0].date,{month:'short',year:'numeric'})}`;
+ $('tiles').replaceChildren(...Z.map(zz=>{const v=z[zz.id],bb=before(zz.id,30),d=document.createElement('div');d.className='tile';d.style.setProperty('--c',zz.col);
+  const n=document.createElement('div');n.className='n';n.textContent=zz.label;const vv=document.createElement('div');vv.className='v';vv.textContent=f3(v&&v.mean);
+  const dd=document.createElement('div');dd.className='d';const c=v&&bb&&bb.z[zz.id]?v.mean-bb.z[zz.id].mean:null;dd.textContent=c==null?'':`${c>=0?'+':'−'}${Math.abs(c).toFixed(2)} vs ${fd(bb.date,{day:'numeric',month:'short'})}`;d.append(n,vv,dd);return d}))}
+function legend(){$('legend').replaceChildren(...Z.map(z=>{const l=document.createElement('label');l.style.setProperty('--c',z.col);const c=document.createElement('input');c.type='checkbox';c.checked=on[z.id];
+ c.onchange=()=>{on[z.id]=c.checked;try{localStorage.setItem('ndvi-on',JSON.stringify(on))}catch(e){}draw()};const i=document.createElement('i');const s=document.createElement('span');s.textContent=z.label;l.append(c,i,s);return l}))}
+function segs(){$('range').replaceChildren(...RANGES.map(([d,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',String(d===range));b.onclick=()=>{range=d;segs();draw()};return b}))}
+function draw(){const svg=$('svg'),box=$('chart'),W=box.clientWidth,H=box.clientHeight;if(!W||!H||!P.length)return;
+ const end=dt(P[P.length-1].date).getTime(),from=end-range*864e5,pts=P.filter(p=>dt(p.date).getTime()>=from),zs=Z.filter(z=>on[z.id]);
+ if(pts.length<1||!zs.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Nothing to show</text>`;return}
+ const m={l:44,r:W<520?14:96,t:12,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b;
+ const vals=pts.flatMap(p=>zs.map(z=>p.z[z.id]&&p.z[z.id].mean).filter(v=>v!=null)),Y=nice(Math.min(0.05,...vals),Math.max(.25,...vals),H<300?4:5);
+ const t0=dt(pts[0].date).getTime(),t1=Math.max(end,t0+864e5),x=t=>m.l+(t-t0)/(t1-t0)*iw,y=v=>m.t+ih-(v-Y.lo)/(Y.hi-Y.lo)*ih;
+ let g='';for(let v=Y.lo;v<=Y.hi+Y.st/2;v+=Y.st){const yy=y(v).toFixed(1);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy}" y2="${yy}" stroke="#26323c"/><text x="${m.l-8}" y="${+yy+4}" text-anchor="end">${(+v.toFixed(3)).toFixed(2)}</text>`}
+ // month ticks, thinned to fit
+ const months=[];const c=new Date(t0);c.setDate(1);c.setMonth(c.getMonth()+1);for(;c.getTime()<=t1;c.setMonth(c.getMonth()+1))months.push(new Date(c));
+ const every=Math.max(1,Math.ceil(months.length*62/iw));months.forEach((d,i)=>{if(i%every)return;const xx=x(d.getTime()).toFixed(1);
+  g+=`<line x1="${xx}" x2="${xx}" y1="${m.t}" y2="${m.t+ih}" stroke="#1d2730"/><text x="${xx}" y="${H-8}" text-anchor="middle">${d.toLocaleDateString('en-GB',{month:'short'})}${d.getMonth()===0||i===0?' '+String(d.getFullYear()).slice(2):''}</text>`});
+ zs.forEach(z=>{let d='',last=null;pts.forEach(p=>{const v=p.z[z.id];if(!v)return;const X=x(dt(p.date).getTime()),Yv=y(v.mean);d+=(last&&dt(p.date)-dt(last.date)<=45*864e5?'L':'M')+X.toFixed(1)+' '+Yv.toFixed(1);last=p});
+  g+=`<path d="${d}" fill="none" stroke="${z.col}" stroke-width="${z.id==='plot'?2.5:2}" stroke-linejoin="round" stroke-linecap="round"${z.id==='plot'?'':' opacity=".95"'}/>`;
+  if(pts.length<=60)pts.forEach(p=>{const v=p.z[z.id];if(v)g+=`<circle cx="${x(dt(p.date).getTime()).toFixed(1)}" cy="${y(v.mean).toFixed(1)}" r="2.5" fill="${z.col}"/>`})});
+ // direct labels at the right end, nudged apart
+ if(W>=520){const ends=zs.map(z=>{const l=[...pts].reverse().find(p=>p.z[z.id]);return l?{z,y:y(l.z[z.id].mean)}:null}).filter(Boolean).sort((a,b)=>a.y-b.y);
+  for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<15)ends[i].y=ends[i-1].y+15;ends.forEach(e=>{g+=`<text x="${W-m.r+8}" y="${(e.y+4).toFixed(1)}" style="fill:${e.z.col}">${e.z.label}</text>`})}
+ g+=`<line id="cx" y1="${m.t}" y2="${m.t+ih}" stroke="#e9eef2" visibility="hidden"/><rect id="hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/>`;
+ svg.innerHTML=g;const hit=$('hit'),cx=$('cx'),tip=$('tip');
+ const mv=e=>{const r=svg.getBoundingClientRect(),t=t0+(e.clientX-r.left-m.l)/iw*(t1-t0);let b=pts[0];for(const p of pts)if(Math.abs(dt(p.date)-t)<Math.abs(dt(b.date)-t))b=p;
+  const X=x(dt(b.date).getTime());cx.setAttribute('x1',X);cx.setAttribute('x2',X);cx.setAttribute('visibility','visible');
+  tip.replaceChildren();const h=document.createElement('b');h.textContent=fd(b.date);tip.append(h);
+  zs.forEach(z=>{const v=b.z[z.id];if(!v)return;const row=document.createElement('div');const i=document.createElement('i');i.style.background=z.col;row.append(i,document.createTextNode(`${z.label} ${f3(v.mean)}`));tip.append(row)});
+  tip.hidden=false;const tw=tip.offsetWidth;tip.style.transform=`translate(${Math.round(Math.min(Math.max(X-tw/2,0),W-tw))}px,${m.t+4}px)`};
+ hit.addEventListener('pointermove',mv);hit.addEventListener('pointerdown',mv);hit.addEventListener('pointerleave',()=>{cx.setAttribute('visibility','hidden');tip.hidden=true})}
+// NDVI map: image + block outlines (lon/lat -> image px from the bbox), date slider over passes with images
+let IM=[];
+function mapInit(){IM=P.filter(p=>p.img);const s=$('mslide');s.max=Math.max(0,IM.length-1);mi=IM.length-1;s.value=mi;
+ const [x0,y0,x1,y1]=D.bbox,[w,h]=D.size;$('msvg').setAttribute('viewBox',`0 0 ${w} ${h}`);
+ const px=([lon,lat])=>[((lon-x0)/(x1-x0)*w).toFixed(1),((y1-lat)/(y1-y0)*h).toFixed(1)];
+ $('msvg').innerHTML=D.zones.filter(z=>z.id!=='plot').map(z=>{const c=Z.find(q=>q.id===z.id).col,pts=z.ring.map(px);const cx=pts.reduce((s,p)=>s+ +p[0],0)/pts.length,cy=pts.reduce((s,p)=>s+ +p[1],0)/pts.length;
+  return `<polygon points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="2"/><text x="${cx}" y="${cy+4}" text-anchor="middle">${z.name==='Petit Verdot'?'PV':z.name==='Barbera'?'Ba':'Apricots'}</text>`}).join('');
+ $('sMid').textContent=`NDVI ${D.rescale[0]} → ${D.rescale[1]}`;showMap()}
+function showMap(){const p=IM[mi];if(!p)return;$('mimg').src='data/ndvi/'+p.img;$('mdate').textContent=fd(p.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+ $('mvals').replaceChildren(...Z.flatMap(z=>{const i=document.createElement('i');i.style.setProperty('--c',z.col);const a=document.createElement('span');a.textContent=z.label;const b=document.createElement('span');b.textContent=f3(p.z[z.id]&&p.z[z.id].mean);return[i,a,b]}));
+ $('prev').disabled=mi<=0;$('next').disabled=mi>=IM.length-1}
+$('mslide').oninput=e=>{mi=+e.target.value;showMap()};$('prev').onclick=()=>{if(mi>0){mi--;$('mslide').value=mi;showMap()}};$('next').onclick=()=>{if(mi<IM.length-1){mi++;$('mslide').value=mi;showMap()}};
+function table(){$('rows').replaceChildren(...[...P].reverse().map(p=>{const tr=document.createElement('tr');[fd(p.date,{day:'numeric',month:'short',year:'numeric'}),...Z.map(z=>f3(p.z[z.id]&&p.z[z.id].mean)),`${p.cloud_pct||0} %`].forEach(c=>{const td=document.createElement('td');td.textContent=c;tr.append(td)});return tr}))}
+async function load(){$('reload').disabled=true;
+ try{const r=await fetch('data/ndvi/ndvi.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);D=await r.json();
+  P=(D.passes||[]).filter(p=>p.z&&p.z.plot);if(!P.length)throw new Error('no clear passes yet');
+  $('msg').hidden=true;$('main').hidden=false;summary();legend();segs();table();mapInit();draw();
+  const u=new Date(D.updated);$('src').textContent=`Source: ${D.source}. ${D.checked} passes checked, ${D.cloudy} cloudy. Updated ${isNaN(u)?'':u.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}.`}
+ catch(e){if(!D){$('msg').textContent='Could not load the NDVI data ('+e.message+').'}}finally{$('reload').disabled=false}}
+$('reload').onclick=load;new ResizeObserver(()=>draw()).observe($('chart'));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+load();
+}
+</script>
+</body>
+</html>

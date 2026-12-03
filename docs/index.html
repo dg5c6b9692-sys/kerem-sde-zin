@@ -548,12 +548,16 @@ renderer.domElement.addEventListener("pointerdown",()=>{if(innerWidth<760&&main.
 // Fetch them fresh on open, when the app comes back to the screen after 5 minutes, and on Refresh.
 const sync=$('sync'),syncBtn=$('syncBtn');let lastFetch=0;
 function setSync(t,cls){sync.textContent=t;sync.title=t;sync.className='sync'+(cls?' '+cls:'')}
+const agoTxt=u=>{const min=Math.round((Date.now()-u)/60000);return min<2?'just now':min<90?min+' min ago':min<48*60?Math.round(min/60)+' h ago':Math.round(min/1440)+' days ago'};
 function showAge(){if(!SD)return;const u=new Date(SD.updated||0);if(isNaN(u)){setSync('');return}
- const min=Math.round((Date.now()-u)/60000),ago=min<2?'just now':min<90?min+' min ago':Math.round(min/60)+' h ago';
- setSync('Sensor data updated '+ago,min>180?'warn':'ok')}
-async function refetch(){syncBtn.disabled=true;setSync('Checking for new data…');
+ const old=Date.now()-u>3*3600e3;setSync(`Site data updated ${agoTxt(u)}`+(old?' (updates when the Mac refreshes)':''),old?'warn':'ok')}
+// Refresh re-reads the site's data. New data only arrives when the Mac (or the hourly GitHub job) has updated the site,
+// so say plainly when nothing newer is there yet instead of looking as if nothing happened.
+async function refetch(){syncBtn.disabled=true;setSync('Checking for new data…');const before=SD&&SD.updated;
  try{const r=await fetch('data/sensor.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();
-  if(j&&Array.isArray(j.hours)){FRESH=true;SD=j;renderSensor();placeSensor();$('sMove').hidden=false}lastFetch=Date.now();showAge()}
+  if(j&&Array.isArray(j.hours)){FRESH=true;SD=j;renderSensor();placeSensor();$('sMove').hidden=false}lastFetch=Date.now();
+  if(before&&j.updated===before){const u=new Date(j.updated);setSync(`No newer data yet: last site update ${agoTxt(u)}`,'warn');setTimeout(showAge,6000)}
+  else{const L=j.latest||{};setSync(`New data loaded: reading ${fmtT(L.t||'')}`,'ok');setTimeout(showAge,6000)}}
  catch(e){setSync('No connection: showing the last saved data','warn')}finally{syncBtn.disabled=false}}
 syncBtn.hidden=false;syncBtn.textContent='Refresh';syncBtn.onclick=refetch;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastFetch>5*60e3)refetch()});

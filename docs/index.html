@@ -178,6 +178,7 @@ header h1{font:700 18px/1 Inter,sans-serif;letter-spacing:-.01em;margin:0;white-
         <button id="north" type="button" aria-label="Point north up" title="North up"><svg id="needle" viewBox="0 0 24 24"><path d="M12 2l5 10h-10z" fill="#ff5b5b"/><path d="M12 22l-5-10h10z" fill="#e9eef2"/></svg></button>
         <button id="tilt" type="button" aria-label="Switch between tilted 3D and top view">3D</button>
         <button id="home" type="button" aria-label="Show everything">All</button>
+        <button id="flyBtn" type="button" aria-label="Fly around the farm, like a Google Earth tour" title="Fly around the farm">Fly</button>
         <button id="ruler" type="button" aria-label="Measure distance and area" title="Measure"><svg viewBox="0 0 24 24" width="22" height="22" style="display:block;margin:auto"><path d="M3 15L15 3l6 6L9 21z" fill="none" stroke="#e9eef2" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 11l2 2M10 8l2 2M13 5l2 2M5 13l1.5 1.5" stroke="#e9eef2" stroke-width="1.8"/></svg></button>
       </div>
       <div id="labels"></div>
@@ -571,7 +572,34 @@ $('ptSize').oninput=e=>{ptScale=+e.target.value;ptS=ptFit();apply()};
 const main=$('main'),pb=$('placesBtn');function closePanel(){main.classList.remove('open');pb.setAttribute('aria-expanded','false')}
 pb.onclick=()=>{const o=main.classList.toggle('open');pb.setAttribute('aria-expanded',String(o))};
 const needle=$('needle'),tiltBtn=$('tilt');
-renderer.setAnimationLoop(now=>{stepAnim(now);controls.update();{const s=ptFit();if(Math.abs(s-ptS)/ptS>.06){ptS=s;apply()}}const az=controls.getAzimuthalAngle();needle.style.transform=`rotate(${az}rad)`;
+// Fly tour (owner, 2026-12-04: "a fly button like in Google Earth"): circles the farm, spirals in, flies low between two apricot rows,
+// then back along two vine rows, climbs out and starts again. Any touch, wheel or key on the map stops it.
+let tour=null;const flyBtn=$('flyBtn');
+function tourPlan(){const b=root&&bounds(root);if(!b)return null;const C=new THREE.Vector3((b[0]+b[2])/2,0,-(b[1]+b[3])/2),ext=Math.max(b[2]-b[0],b[3]-b[1],60);
+ const ra=toL(...VINE_ROW[0]),rb=toL(...VINE_ROW[1]),u=new THREE.Vector3(rb[0]-ra[0],0,-(rb[1]-ra[1])).normalize(),w=new THREE.Vector3(-u.z,0,u.x);
+ const pts=k=>{const r=[];feat.children.forEach(m=>{if(m.isInstancedMesh&&m.userData[k])m.userData.items.forEach(it=>r.push(it.v))});return r};
+ // the middle gap between two rows at least minGap apart, and how far the rows run
+ const lane=(P,minGap,pick)=>{if(!P.length)return null;const vs=[...new Set(P.map(v=>Math.round(v.dot(w)*2)/2))].sort((x,y)=>x-y),rows=[];
+  vs.forEach(x=>{if(!rows.length||x-rows[rows.length-1]>1)rows.push(x)});const gaps=[];for(let i=1;i<rows.length;i++)if(rows[i]-rows[i-1]>=minGap)gaps.push((rows[i]+rows[i-1])/2);
+  if(!gaps.length)return null;const us=P.map(v=>v.dot(u));return{g:gaps[Math.floor(gaps.length*pick)],u0:Math.min(...us)-8,u1:Math.max(...us)+8}};
+ const at=(s,g,y)=>u.clone().multiplyScalar(s).add(w.clone().multiplyScalar(g)).setY(y);
+ const sm=t=>t*t*(3-2*t),segs=[],add=(d,f)=>segs.push({d,f});
+ const R=ext*1.1,H=ext*.6,th0=Math.atan2(camera.position.z-C.z,camera.position.x-C.x),orb=(th,r,h)=>[new THREE.Vector3(C.x+r*Math.cos(th),h,C.z+r*Math.sin(th)),C.clone()];
+ add(20,t=>orb(th0+t*2*Math.PI,R,H));
+ add(9,t=>{const k=sm(t);return orb(th0+2*Math.PI+k*Math.PI*.8,R+(ext*.3-R)*k,H+(8-H)*k)});
+ const L1=lane(pts('h'),5,.5),L2=lane(pts('real'),2.5,.35);
+ if(L1)add((L1.u1-L1.u0)/4,t=>{const s=L1.u0+(L1.u1-L1.u0)*t;return[at(s,L1.g,1.8),at(s+12,L1.g,1.3)]});
+ if(L2)add((L2.u1-L2.u0)/3.5,t=>{const s=L2.u1-(L2.u1-L2.u0)*t;return[at(s,L2.g,1.4),at(s-12,L2.g,.9)]});
+ // glides join the segments: an eased move with a hop up in the middle, and the last one climbs back to the circle
+ const out=[];segs.forEach((s,i)=>{out.push(s);const n=segs[(i+1)%segs.length],a=s.f(1),z=n.f(0),hop=i>=1?Math.max(6,a[0].distanceTo(z[0])*.25):0;
+  out.push({d:i===segs.length-1?9:6,f:t=>{const k=sm(t);const p=a[0].clone().lerp(z[0],k);p.y+=hop*Math.sin(Math.PI*t);return[p,a[1].clone().lerp(z[1],k)]}})});
+ out.splice(1,1);
+ return{segs:out,total:out.reduce((x,s)=>x+s.d,0)}}
+function tourStep(now){if(tour.t0==null)tour.t0=now;let e=((now-tour.t0)/1000)%tour.plan.total;for(const s of tour.plan.segs){if(e<=s.d){const[p,t]=s.f(e/s.d);camera.position.copy(p);controls.target.copy(t);camera.lookAt(t);return}e-=s.d}}
+function stopTour(){if(!tour)return;tour=null;flyBtn.classList.remove('on');flyBtn.textContent='Fly';const d=camera.position.distanceTo(controls.target);if(d<4)goTo(controls.target.clone(),40,null,null,900)}
+flyBtn.onclick=()=>{if(tour){stopTour();return}const plan=tourPlan();if(!plan){msg('The farm map is still loading.');return}tour={plan,t0:null};flyBtn.classList.add('on');flyBtn.textContent='Stop'};
+['pointerdown','wheel'].forEach(ev=>renderer.domElement.addEventListener(ev,stopTour,{passive:true}));addEventListener('keydown',e=>{if(tour&&!e.metaKey)stopTour()});
+renderer.setAnimationLoop(now=>{stepAnim(now);if(tour)tourStep(now);else controls.update();{const s=ptFit();if(Math.abs(s-ptS)/ptS>.06){ptS=s;apply()}}const az=controls.getAzimuthalAngle();needle.style.transform=`rotate(${az}rad)`;
  tiltBtn.textContent=controls.getPolarAngle()<.2?'3D':'2D';const d=camera.position.distanceTo(controls.target);beam.scale.y=ring.scale.x=ring.scale.z=Math.max(.6,d/150);beam.scale.x=beam.scale.z=Math.max(1,d/150);
  mg.children.forEach(c=>{if(c.isMesh)c.scale.setScalar(Math.max(1,d/120))});
  sPost.scale.setScalar(Math.max(1,d/250));

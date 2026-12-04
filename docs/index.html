@@ -282,8 +282,10 @@ function parseKML(text,name){
  all(doc,'StyleMap').forEach(m=>{const id=m.getAttribute('id'),p=[...m.children].find(p=>p.localName==='Pair'&&txt(p,'key')==='normal'),u=p&&txt(p,'styleUrl').replace(/^.*#/,'');if(id&&u&&styles[u])styles[id]=styles[u]});
  nodes=[];
  const mk=(kind,el,parent)=>{const on=txt(el,'visibility')!=='0',n={id:nodes.length,kind,name:txt(el,'name')||(kind==='pm'?'Untitled place':'Untitled folder'),parent,on,def:on,children:[],objs:[],inst:[]};nodes.push(n);if(parent)parent.children.push(n);return n};
+ // the KML's "Irrigation" folder (mains, drip lines) is left out of the apps (owner, 2026-12-04); it stays in the KML for Google Earth
+ const SKIP=new Set(['Irrigation']);
  const walk=(el,parent)=>{for(const c of el.children){
-  if(c.localName==='Folder'||c.localName==='Document')walk(c,mk('folder',c,parent));
+  if(c.localName==='Folder'||c.localName==='Document'){if(!SKIP.has(txt(c,'name')))walk(c,mk('folder',c,parent))}
   else if(c.localName==='Placemark'){const n=mk('pm',c,parent);n.desc=txt(c,'description').replace(/<[^>]*>/g,' ').trim();
    const su=txt(c,'styleUrl').replace(/^.*#/,'');n.style=kid(c,'Style')?parseStyle(kid(c,'Style')):(styles[su]||DEF);
    n.geoms=[];all(c,'Polygon').forEach(p=>{const ob=all(p,'outerBoundaryIs')[0],outer=ob?crd(all(ob,'coordinates')[0]?.textContent||''):[];

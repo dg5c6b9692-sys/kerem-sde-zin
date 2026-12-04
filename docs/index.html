@@ -314,8 +314,10 @@ function drawLabels(){const w=view.clientWidth,h=view.clientHeight,placed=[],rd=
   if(show){pv.copy(L.v).project(camera);show=pv.z<1&&Math.abs(pv.x)<1.05&&Math.abs(pv.y)<1.05}
   if(show){const ww=L.d.offsetWidth;if(ww)L.w=ww;const wd=L.w||L.n.name.length*7+8,x=(pv.x+1)/2*w,y=(1-pv.y)/2*h;
    let ang=0;if(rd){pv2.copy(L.v).addScaledVector(rd,5).project(camera);const dx=(pv2.x+1)/2*w-x,dy=(1-pv2.y)/2*h-y;if(dx*dx+dy*dy>1){ang=Math.atan2(dy,dx);if(ang>Math.PI/2)ang-=Math.PI;else if(ang<-Math.PI/2)ang+=Math.PI}}
-   const c=Math.abs(Math.cos(ang)),s=Math.abs(Math.sin(ang)),hw=(wd*c+16*s)/2+4,hh=(wd*s+16*c)/2+2,r=[x-hw,y-hh,x+hw,y+hh];
-   show=!placed.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]);if(show){placed.push(r);L.d.style.transform=`translate(${(x-wd/2).toFixed(1)}px,${(y-8).toFixed(1)}px) rotate(${ang.toFixed(3)}rad)`}}
+   // Overlap test in the labels' own (tilted) frame; on a clash, slide the label across the rows a little before giving up.
+   const c=Math.cos(ang),s=Math.sin(ang),hw=wd/2+3,hh=8,hit=(X,Y)=>placed.some(q=>{const dx=X-q.x,dy=Y-q.y;return Math.abs(dx*c+dy*s)<hw+q.hw&&Math.abs(dy*c-dx*s)<hh+q.hh});
+   let X=x,Y=y;show=false;for(const o of [0,17,-17,34,-34,51,-51]){X=x-s*o;Y=y+c*o;if(!hit(X,Y)){show=true;break}}
+   if(show){placed.push({x:X,y:Y,hw,hh});L.d.style.transform=`translate(${(X-wd/2).toFixed(1)}px,${(Y-8).toFixed(1)}px) rotate(${ang.toFixed(3)}rad)`}}
   if(L.d.hidden===show)L.d.hidden=!show})}
 const dummy=new THREE.Object3D();
 const eff=n=>{for(let p=n;p;p=p.parent)if(!p.on)return false;return true};

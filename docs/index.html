@@ -169,7 +169,7 @@ header h1{font:700 18px/1 Inter,sans-serif;letter-spacing:-.01em;margin:0;white-
       <div class="tree" id="tree"></div>
       <div class="foot">
         <label><input type="checkbox" id="labOn" checked style="flex:none;width:16px;height:16px;accent-color:var(--acc)"> Labels on the map</label>
-        <label>Point size <input type="range" id="ptSize" min="1" max="6" step=".5" value="1.5" aria-label="Point size"></label>
+        <label>Point size <input type="range" id="ptSize" min="1" max="6" step=".5" value="1" aria-label="Point size"></label>
         <span>Drag to pan · right-drag or two fingers to tilt and turn · scroll or pinch to zoom</span>
       </div>
     </aside>
@@ -257,7 +257,7 @@ const W=new THREE.Color('#ffffff');
 function parseStyle(s){const ls=kid(s,'LineStyle'),ps=kid(s,'PolyStyle'),is=kid(s,'IconStyle');
  return{line:kcol(txt(ls,'color'),{a:1,c:W}),width:parseFloat(txt(ls,'width'))||1,poly:kcol(txt(ps,'color'),{a:.35,c:W}),fill:txt(ps,'fill')!=='0',icon:kcol(txt(is,'color'),{a:1,c:new THREE.Color('#ffd84a')}),isc:parseFloat(txt(is,'scale'))||.35}}
 const DEF=parseStyle(null);
-let nodes=[],root=null,feat=new THREE.Group(),pick=[],ptScale=1.5,sel=null;scene.add(feat);
+let nodes=[],root=null,feat=new THREE.Group(),pick=[],ptScale=1,sel=null;// opens at the smallest Point size (owner, 2026-12-04)scene.add(feat);
 const PT=new THREE.CylinderGeometry(.3,.3,.9,8);PT.translate(0,.45,0);
 function parseKML(text,name){
  const doc=new DOMParser().parseFromString(text,'application/xml');

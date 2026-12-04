@@ -259,17 +259,11 @@ function parseStyle(s){const ls=kid(s,'LineStyle'),ps=kid(s,'PolyStyle'),is=kid(
 const DEF=parseStyle(null);
 let nodes=[],root=null,feat=new THREE.Group(),pick=[],ptScale=1,sel=null;scene.add(feat); // ptScale 1: opens at the smallest Point size (owner, 2026-12-04)
 const PT=new THREE.CylinderGeometry(.3,.3,.9,8);PT.translate(0,.45,0);
-// Trees are drawn as a CAD-style plan tree symbol lying on the ground: scalloped canopy, branches, trunk (owner, 2026-12-04)
+// Trees are drawn as small 3D trees standing on the ground: a brown trunk and a faceted green canopy (owner, 2026-12-04: "give the height to get 3D view")
 const TREE_HEX='1e7d32';
-const TREE_GEO=(()=>{const g=new THREE.CircleGeometry(.42,24);g.rotateX(-Math.PI/2);g.translate(0,.2,0);return g})();
-const TREE_MAT=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),R=56,N=11;
- x.beginPath();for(let i=0;i<=360;i++){const a=i/360*2*Math.PI,r=R*(.84+.16*Math.abs(Math.sin(N*a/2)));x.lineTo(64+r*Math.cos(a),64+r*Math.sin(a))}x.closePath();
- x.lineWidth=9;x.strokeStyle='rgba(255,255,255,.85)';x.stroke();x.fillStyle='#2f9e47';x.fill();x.lineWidth=4;x.strokeStyle='#0d4a1b';x.stroke();
- x.strokeStyle='#0d4a1b';x.lineWidth=3;x.lineCap='round';
- for(let i=0;i<7;i++){const a=i/7*2*Math.PI+.3,cs=Math.cos(a),sn=Math.sin(a);x.beginPath();x.moveTo(64,64);x.lineTo(64+40*cs,64+40*sn);x.stroke();
-  [-.5,.5].forEach(d=>{x.beginPath();x.moveTo(64+24*cs,64+24*sn);x.lineTo(64+24*cs+15*Math.cos(a+d),64+24*sn+15*Math.sin(a+d));x.stroke()})}
- x.beginPath();x.arc(64,64,7,0,2*Math.PI);x.fillStyle='#0d4a1b';x.fill();
- return new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,alphaTest:.3,side:THREE.DoubleSide,depthWrite:false})})();
+const TREE_PARTS=(()=>{const t=new THREE.CylinderGeometry(.05,.075,.5,7);t.translate(0,.25,0);
+ const c=new THREE.IcosahedronGeometry(.42,1);c.scale(1,.9,1);c.translate(0,.82,0);
+ return[[t,new THREE.MeshLambertMaterial({color:0x6b4a2b})],[c,new THREE.MeshLambertMaterial({color:0x2f9e47,flatShading:true})]]})();
 function parseKML(text,name){
  const doc=new DOMParser().parseFromString(text,'application/xml');
  if(doc.getElementsByTagName('parsererror').length||!all(doc,'kml').length&&!all(doc,'Document').length)throw new Error('This file is not readable KML.');
@@ -314,9 +308,10 @@ function build(){
    else if(g.t==='line'){const p=g.pts.map(q=>toL(...q));add(thin(p,.14,st.line.c,st.line.a,false));
     if(st.width>=3){add(ribbon(p,st.width*.12,.13,st.line.c,st.line.a,false));const m=midOf(p);addLabel(n,new THREE.Vector3(m[0],.3,-m[1]),lenOf(p)*3)}}
    else{const k=st.icon.c.getHexString()+'|'+st.isc+'|'+n.parent.id;if(!groups.has(k))groups.set(k,{c:st.icon.c,f:st.isc/.35,items:[]});const q=toL(...g.p);groups.get(k).items.push({n,v:new THREE.Vector3(q[0],0,-q[1])})}})});
- groups.forEach(G=>{const tr=G.c.getHexString()===TREE_HEX,m=new THREE.InstancedMesh(tr?TREE_GEO:PT,tr?TREE_MAT:new THREE.MeshLambertMaterial({color:G.c}),G.items.length);if(tr)m.renderOrder=3;m.frustumCulled=false;m.userData.items=G.items;m.userData.f=G.f;// f: dot size from the KML IconStyle scale (vines are smaller than trees)
- 
-  G.items.forEach((it,i)=>it.n.inst.push({m,i}));feat.add(m);pick.push(m)});
+ groups.forEach(G=>{const tr=G.c.getHexString()===TREE_HEX;
+ // f: dot size from the KML IconStyle scale (vines are smaller than trees); h: a tree, so its height scales with its width
+ (tr?TREE_PARTS:[[PT,new THREE.MeshLambertMaterial({color:G.c})]]).forEach(([geo,mat])=>{const m=new THREE.InstancedMesh(geo,mat,G.items.length);m.frustumCulled=false;m.userData.items=G.items;m.userData.f=G.f;m.userData.h=tr;
+  G.items.forEach((it,i)=>it.n.inst.push({m,i}));feat.add(m);pick.push(m)})});
  labs.sort((a,b)=>b.pri-a.pri);apply()}
 const pv=new THREE.Vector3(),pv2=new THREE.Vector3(),PERP=new THREE.Vector3();
 // Map labels lie along the vine rows: the row direction comes from the first "... row N" line in the KML.
@@ -347,7 +342,7 @@ function ptFit(){const d=camera.position.distanceTo(controls.target),h=view.clie
 const eff=n=>{for(let p=n;p;p=p.parent)if(!p.on)return false;return true};
 function apply(){const dirty=new Set();
  nodes.forEach(n=>{if(n.kind!=='pm')return;const v=eff(n);n.objs.forEach(o=>o.visible=v);
-  n.inst.forEach(({m,i})=>{dummy.position.copy(m.userData.items[i].v);const f=m.userData.f||1;dummy.scale.set(v?ptS*f:0,v?ptScale:0,v?ptS*f:0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);dirty.add(m)})});
+  n.inst.forEach(({m,i})=>{dummy.position.copy(m.userData.items[i].v);const f=m.userData.f||1;dummy.scale.set(v?ptS*f:0,v?(m.userData.h?ptS*f:ptScale):0,v?ptS*f:0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);dirty.add(m)})});
  dirty.forEach(m=>m.instanceMatrix.needsUpdate=true)}
 
 // geometry helpers for cards and fly-to

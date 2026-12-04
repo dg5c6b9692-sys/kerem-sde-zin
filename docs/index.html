@@ -456,7 +456,7 @@ function renderSensor(){const box=$('sRows');box.replaceChildren();if(!SD){$('sU
   const a=document.createElement('span'),b=document.createElement('span');a.textContent=ok.length?`14 days: ${Math.min(...ok).toFixed(l.d)}–${Math.max(...ok).toFixed(l.d)}`:'';b.className='go';b.textContent='Open graph ›';mm.append(a,b);op.append(mm);row.append(cb,op);box.append(row)});
  chillRow(box);updSensor()}
 // detail graph for one sensor layer: range buttons, stats, line chart with crosshair, reference lines, day-by-day table
-const REF={vwc:{band:[22,24,'field capacity 22–24 %'],line:[16,'irrigate at 16 %'],wp:[9,'wilting point ~9 %']},ec:{line:[4,'irrigate above 4 dS/m']}};
+const REF={vwc:{band:[22,24,'field capacity 22–24 %'],line:[16,'irrigate at 16 %'],wp:[9,'wilting point ~9 %'],sk:[20,'above 20 %: skip 1 run']},ec:{line:[4,'irrigate above 4 dS/m']}};
 // 30 days uses the hourly data (sensor.json keeps 720 hours); All (h 0) uses the daily means in sensor.json "days" (owner, 2026-12-04)
 const RANGES=[[24,'24 h'],[72,'3 days'],[168,'7 days'],[336,'14 days'],[720,'30 days'],[0,'All']];let det=null;
 const hDate=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10),+s.slice(11,13));
@@ -486,6 +486,7 @@ function drawDetail(){if(!det||$('sdet').hidden)return;const svg=$('sdSvg'),box=
  for(;tt<=t1;tt+=step){const xx=x(tt).toFixed(1),d=new Date(tt);g+=`<line x1="${xx}" x2="${xx}" y1="${m.t+ih}" y2="${m.t+ih+4}" stroke="#4a5865"/><text x="${xx}" y="${H-8}" text-anchor="middle">${short?String(d.getHours()).padStart(2,'0')+':00':d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</text>`}
  if(ref.band)g+=`<rect x="${m.l}" y="${y(ref.band[1]).toFixed(1)}" width="${iw}" height="${(y(ref.band[0])-y(ref.band[1])).toFixed(1)}" fill="rgba(58,208,255,.12)"/><text x="${W-m.r-6}" y="${(y(ref.band[1])+14).toFixed(1)}" text-anchor="end" style="fill:#9fdcf2">${ref.band[2]}</text>`;
  if(ref.line)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(ref.line[0]).toFixed(1)}" y2="${y(ref.line[0]).toFixed(1)}" stroke="#e0a458" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W-m.r-6}" y="${(y(ref.line[0])-6).toFixed(1)}" text-anchor="end" style="fill:#e8c08a">${ref.line[1]}</text>`;
+ if(ref.sk)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(ref.sk[0]).toFixed(1)}" y2="${y(ref.sk[0]).toFixed(1)}" stroke="#7ee07e" stroke-width="1.5" stroke-dasharray="8 4"/><text x="${W-m.r-6}" y="${(y(ref.sk[0])-6).toFixed(1)}" text-anchor="end" style="fill:#a8f0a8">${ref.sk[1]}</text>`;
  if(ref.wp)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(ref.wp[0]).toFixed(1)}" y2="${y(ref.wp[0]).toFixed(1)}" stroke="#ff5a4f" stroke-width="1.5" stroke-dasharray="2 3"/><text x="${W-m.r-6}" y="${(y(ref.wp[0])-6).toFixed(1)}" text-anchor="end" style="fill:#ff8a80">${ref.wp[1]}</text>`;
  let d='';P.forEach((p,i)=>{d+=(i&&p.t-P[i-1].t<=(det.gap||3*3600e3)?'L':'M')+x(p.t).toFixed(1)+' '+y(p.v).toFixed(1)});
  g+=`<path d="${d}" fill="none" stroke="${l.col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;

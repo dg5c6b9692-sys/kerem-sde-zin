@@ -413,11 +413,12 @@ cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];anim=null});
 const SL=[{k:'air',i:1,label:'Air temperature',u:'°C',d:1,on:true,col:'#ff9f43'},{k:'rh',i:2,label:'Air humidity',u:'%',d:0,on:false,col:'#9fd3ff'},
  {k:'vwc',i:3,label:'Soil moisture, 30 cm',u:'% VWC',d:1,on:true,col:'#3ad0ff'},{k:'soil',i:4,label:'Soil temperature, 30 cm',u:'°C',d:1,on:false,col:'#ffd84a'},
  {k:'ec',i:5,label:'Pore-water EC',u:'dS/m',d:2,on:false,col:'#c79bff'}];
-// The sensor's real spot [lat,lon], built into every app (null = not known yet). A spot placed on the map overrides it on that device.
-const SENSOR_AT=null;
+// The sensor station's real spot [lat,lon], built into every app: on row 21 (French Colombard), 1/3 of the way from its south-east end (owner, 2026-12-04).
+// A spot placed on the map after this (saved with v2) overrides it on that device; spots placed before it are ignored.
+const SENSOR_AT=[30.87331021,34.80389702];
 const SKEY2='vearth-sensor-v1';let SD=null,sPos=null,sPlace=false;
-try{const v=JSON.parse(localStorage.getItem('vearth-sensor-v1')||'null');if(v&&Number.isFinite(v.lat)&&Number.isFinite(v.lon))sPos=v;if(v&&v.on)SL.forEach(l=>{if(l.k in v.on)l.on=!!v.on[l.k]})}catch(e){}
-const sSave=()=>{try{localStorage.setItem(SKEY2,JSON.stringify({...(sPos||{}),on:Object.fromEntries(SL.map(l=>[l.k,l.on]))}))}catch(e){}};
+try{const v=JSON.parse(localStorage.getItem('vearth-sensor-v1')||'null');if(v&&Number.isFinite(v.lat)&&Number.isFinite(v.lon)&&(!SENSOR_AT||v.v2))sPos=v;if(v&&v.on)SL.forEach(l=>{if(l.k in v.on)l.on=!!v.on[l.k]})}catch(e){}
+const sSave=()=>{try{localStorage.setItem(SKEY2,JSON.stringify({...(sPos||{}),v2:1,on:Object.fromEntries(SL.map(l=>[l.k,l.on]))}))}catch(e){}};
 const sG=new THREE.Group();scene.add(sG);
 const sPost=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,3,12).translate(0,1.5,0),new THREE.MeshLambertMaterial({color:0x3ad0ff}));
 const sHalo=new THREE.Mesh(new THREE.CircleGeometry(12,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x3ad0ff,transparent:true,opacity:.42,depthWrite:false}));sHalo.position.y=.2;sG.add(sHalo,sPost);sG.visible=false;

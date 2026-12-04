@@ -447,7 +447,7 @@ function spark(vals,col){const v=vals.filter(x=>x!==null);if(v.length<2)return''
  return `<svg viewBox="0 0 200 36" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`}
 function renderSensor(){const box=$('sRows');box.replaceChildren();if(!SD){$('sUpd').textContent='no data';return}
  const L=SD.latest||{};$('sUpd').textContent='reading '+fmtT(L.t||'');
- SL.forEach(l=>{const vals=SD.hours.map(h=>h[l.i]),ok=vals.filter(x=>x!==null),row=document.createElement('div');row.className='srow';
+ SL.forEach(l=>{const vals=SD.hours.slice(-336).map(h=>h[l.i]),ok=vals.filter(x=>x!==null),row=document.createElement('div');row.className='srow';
   const cb=document.createElement('input');cb.type='checkbox';cb.checked=l.on;cb.setAttribute('aria-label','Show '+l.label+' on the map');cb.onchange=()=>{l.on=cb.checked;sSave();updSensor()};
   const op=document.createElement('button');op.type='button';op.className='sopen';op.setAttribute('aria-label',`Open the ${l.label} graph`);op.onclick=()=>openDetail(l);
   const nm=document.createElement('span');nm.textContent=l.label;const v=document.createElement('span');v.className='v';
@@ -457,28 +457,31 @@ function renderSensor(){const box=$('sRows');box.replaceChildren();if(!SD){$('sU
  chillRow(box);updSensor()}
 // detail graph for one sensor layer: range buttons, stats, line chart with crosshair, reference lines, day-by-day table
 const REF={vwc:{band:[22,24,'field capacity 22–24 %'],line:[16,'dry floor 16 %']},ec:{line:[4,'irrigate above 4 dS/m']}};
-const RANGES=[[24,'24 h'],[72,'3 days'],[168,'7 days'],[336,'14 days']];let det=null;
+// 30 days uses the hourly data (sensor.json keeps 720 hours); All (h 0) uses the daily means in sensor.json "days" (owner, 2026-12-04)
+const RANGES=[[24,'24 h'],[72,'3 days'],[168,'7 days'],[336,'14 days'],[720,'30 days'],[0,'All']];let det=null;
 const hDate=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10),+s.slice(11,13));
 function nice(lo,hi,n){const span=hi-lo||Math.abs(hi)||1,raw=span/n,p=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(m=>m*p).find(m=>m>=raw);return{lo:Math.floor(lo/st)*st,hi:Math.ceil(hi/st)*st,st}}
 function openDetail(l){det={l,h:det&&det.l===l?det.h:168};$('sdet').hidden=false;setHead(['Day','Min','Max','Average']);
  $('sdSeg').replaceChildren(...RANGES.map(([h,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',String(h===det.h));b.onclick=()=>{det.h=h;openDetail(l)};return b}));
  const L=SD.latest||{};$('sdTitle').textContent=l.label;$('sdNow').textContent=L[l.k]==null?'–':`${(+L[l.k]).toFixed(l.d)} ${l.u}`;$('sdWhen').textContent='latest reading '+fmtT(L.t||'');
  const end=hDate(SD.hours[SD.hours.length-1][0]).getTime(),from=end-(det.h-1)*3600e3;
- det.pts=SD.hours.map(r=>({t:hDate(r[0]).getTime(),v:r[l.i]})).filter(p=>p.t>=from&&p.v!==null);
+ det.daily=det.h===0&&Array.isArray(SD.days)&&SD.days.length>1;det.gap=det.daily?2.5*864e5:0;
+ det.pts=det.daily?SD.days.map(r=>({t:new Date(+r[0].slice(0,4),+r[0].slice(5,7)-1,+r[0].slice(8,10),12).getTime(),v:r[l.i]})).filter(p=>p.v!==null)
+  :SD.hours.map(r=>({t:hDate(r[0]).getTime(),v:r[l.i]})).filter(p=>(det.h===0||p.t>=from)&&p.v!==null);
  const P=det.pts,f=v=>`${v.toFixed(l.d)} ${l.u}`,stats=$('sdStats');stats.replaceChildren();
  if(P.length){const mn=P.reduce((a,b)=>b.v<a.v?b:a),mx=P.reduce((a,b)=>b.v>a.v?b:a),avg=P.reduce((s,p)=>s+p.v,0)/P.length,ch=P[P.length-1].v-P[0].v;
   const when=t=>new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   [[f(mn.v),'lowest, '+when(mn.t)],[f(mx.v),'highest, '+when(mx.t)],[f(avg),'average'],[(ch>=0?'+':'−')+f(Math.abs(ch)),'change over the range']].forEach(([a,b])=>{const d=document.createElement('div'),x=document.createElement('b'),y=document.createElement('span');x.textContent=a;y.textContent=b;d.append(x,y);stats.append(d)})}
  const byDay=new Map();P.forEach(p=>{const k=new Date(p.t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});const o=byDay.get(k)||{mn:Infinity,mx:-Infinity,s:0,n:0};o.mn=Math.min(o.mn,p.v);o.mx=Math.max(o.mx,p.v);o.s+=p.v;o.n++;byDay.set(k,o)});
  const tb=$('sdDays');tb.replaceChildren(...[...byDay].reverse().map(([k,o])=>{const tr=document.createElement('tr');[k,o.mn.toFixed(l.d),o.mx.toFixed(l.d),(o.s/o.n).toFixed(l.d)].forEach(c=>{const td=document.createElement('td');td.textContent=c;tr.append(td)});return tr}));
- $('sdSvg').setAttribute('aria-label',`${l.label}, last ${RANGES.find(r=>r[0]===det.h)[1]}, hourly`);drawDetail()}
+ $('sdSvg').setAttribute('aria-label',det.daily?`${l.label}, whole record, daily averages`:`${l.label}, last ${RANGES.find(r=>r[0]===det.h)[1]}, hourly`);drawDetail()}
 function drawDetail(){if(!det||$('sdet').hidden)return;const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=box.clientHeight,P=det.pts,l=det.l;
  if(!W||!H)return;if(P.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No readings in this range</text>`;return}
  const m={l:46,r:16,t:14,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b,ref=REF[l.k]||{};
  let lo=Math.min(...P.map(p=>p.v)),hi=Math.max(...P.map(p=>p.v));if(ref.band){lo=Math.min(lo,ref.band[0]);hi=Math.max(hi,ref.band[1])}if(ref.line){lo=Math.min(lo,ref.line[0]);hi=Math.max(hi,ref.line[0])}
  const Y=nice(lo,hi,H<260?4:5),t0=P[0].t,t1=P[P.length-1].t,x=t=>m.l+(t-t0)/((t1-t0)||1)*iw,y=v=>m.t+ih-(v-Y.lo)/((Y.hi-Y.lo)||1)*ih;
  let g='';for(let v=Y.lo;v<=Y.hi+Y.st/2;v+=Y.st){const yy=y(v).toFixed(1);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy}" y2="${yy}" stroke="#26323c" stroke-width="1"/><text x="${m.l-8}" y="${+yy+4}" text-anchor="end">${+v.toFixed(3)}</text>`}
- const dayMs=864e5,short=det.h<=24,step=short?(W<520?6:3)*3600e3:Math.max(1,Math.ceil((t1-t0)/dayMs*58/iw))*dayMs;let tk=new Date(t0);short?tk.setMinutes(0,0,0):tk.setHours(0,0,0,0);let tt=tk.getTime();if(tt<t0)tt+=short?3600e3:dayMs;
+ const dayMs=864e5,short=det.h>0&&det.h<=24,step=short?(W<520?6:3)*3600e3:Math.max(1,Math.ceil((t1-t0)/dayMs*58/iw))*dayMs;let tk=new Date(t0);short?tk.setMinutes(0,0,0):tk.setHours(0,0,0,0);let tt=tk.getTime();if(tt<t0)tt+=short?3600e3:dayMs;
  if(short)while(new Date(tt).getHours()%(step/3600e3))tt+=3600e3;
  for(;tt<=t1;tt+=step){const xx=x(tt).toFixed(1),d=new Date(tt);g+=`<line x1="${xx}" x2="${xx}" y1="${m.t+ih}" y2="${m.t+ih+4}" stroke="#4a5865"/><text x="${xx}" y="${H-8}" text-anchor="middle">${short?String(d.getHours()).padStart(2,'0')+':00':d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</text>`}
  if(ref.band)g+=`<rect x="${m.l}" y="${y(ref.band[1]).toFixed(1)}" width="${iw}" height="${(y(ref.band[0])-y(ref.band[1])).toFixed(1)}" fill="rgba(58,208,255,.12)"/><text x="${W-m.r-6}" y="${(y(ref.band[1])+14).toFixed(1)}" text-anchor="end" style="fill:#9fdcf2">${ref.band[2]}</text>`;

@@ -322,10 +322,15 @@ function drawLabels(){const w=view.clientWidth,h=view.clientHeight,placed=[],rd=
    if(show){placed.push({x:X,y:Y,hw,hh});L.d.style.transform=`translate(${(X-wd/2).toFixed(1)}px,${(Y-8).toFixed(1)}px) rotate(${ang.toFixed(3)}rad)`}}
   if(L.d.hidden===show)L.d.hidden=!show})}
 const dummy=new THREE.Object3D();
+// Points (trees, vines, markers) keep about the size of the label text on screen (about 11 px across at the default Point size),
+// and never get smaller than their real size (ptScale) when you zoom in close. ptS is the current width scale.
+let ptS=1.5;
+function ptFit(){const d=camera.position.distanceTo(controls.target),h=view.clientHeight||1,px=11*ptScale/1.5;
+ return Math.max(ptScale,(px/2)*2*d*Math.tan(camera.fov*Math.PI/360)/h/.3)}
 const eff=n=>{for(let p=n;p;p=p.parent)if(!p.on)return false;return true};
 function apply(){const dirty=new Set();
  nodes.forEach(n=>{if(n.kind!=='pm')return;const v=eff(n);n.objs.forEach(o=>o.visible=v);
-  n.inst.forEach(({m,i})=>{dummy.position.copy(m.userData.items[i].v);dummy.scale.setScalar(v?ptScale:0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);dirty.add(m)})});
+  n.inst.forEach(({m,i})=>{dummy.position.copy(m.userData.items[i].v);dummy.scale.set(v?ptS:0,v?ptScale:0,v?ptS:0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);dirty.add(m)})});
  dirty.forEach(m=>m.instanceMatrix.needsUpdate=true)}
 
 // geometry helpers for cards and fly-to
@@ -539,11 +544,11 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 $('north').onclick=()=>goTo(null,null,null,0,500);
 $('tilt').onclick=()=>{sph.setFromVector3(camera.position.clone().sub(controls.target));goTo(null,null,sph.phi<.2?Math.PI*.33:.001,null,500)};
 $('home').onclick=()=>root&&flyTo(root);
-$('ptSize').oninput=e=>{ptScale=+e.target.value;apply()};
+$('ptSize').oninput=e=>{ptScale=+e.target.value;ptS=ptFit();apply()};
 const main=$('main'),pb=$('placesBtn');function closePanel(){main.classList.remove('open');pb.setAttribute('aria-expanded','false')}
 pb.onclick=()=>{const o=main.classList.toggle('open');pb.setAttribute('aria-expanded',String(o))};
 const needle=$('needle'),tiltBtn=$('tilt');
-renderer.setAnimationLoop(now=>{stepAnim(now);controls.update();const az=controls.getAzimuthalAngle();needle.style.transform=`rotate(${az}rad)`;
+renderer.setAnimationLoop(now=>{stepAnim(now);controls.update();{const s=ptFit();if(Math.abs(s-ptS)/ptS>.06){ptS=s;apply()}}const az=controls.getAzimuthalAngle();needle.style.transform=`rotate(${az}rad)`;
  tiltBtn.textContent=controls.getPolarAngle()<.2?'3D':'2D';const d=camera.position.distanceTo(controls.target);beam.scale.y=ring.scale.x=ring.scale.z=Math.max(.6,d/150);beam.scale.x=beam.scale.z=Math.max(1,d/150);
  mg.children.forEach(c=>{if(c.isMesh)c.scale.setScalar(Math.max(1,d/120))});
  sPost.scale.setScalar(Math.max(1,d/250));

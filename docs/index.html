@@ -255,7 +255,7 @@ const kcol=(s,d)=>{s=(s||'').trim();return /^[0-9a-f]{8}$/i.test(s)?{a:parseInt(
 const crd=s=>s.trim().split(/\s+/).map(t=>t.split(',').map(Number)).filter(a=>a.length>=2&&isFinite(a[0])&&isFinite(a[1])).map(a=>[a[1],a[0]]);
 const W=new THREE.Color('#ffffff');
 function parseStyle(s){const ls=kid(s,'LineStyle'),ps=kid(s,'PolyStyle'),is=kid(s,'IconStyle');
- return{line:kcol(txt(ls,'color'),{a:1,c:W}),width:parseFloat(txt(ls,'width'))||1,poly:kcol(txt(ps,'color'),{a:.35,c:W}),fill:txt(ps,'fill')!=='0',icon:kcol(txt(is,'color'),{a:1,c:new THREE.Color('#ffd84a')})}}
+ return{line:kcol(txt(ls,'color'),{a:1,c:W}),width:parseFloat(txt(ls,'width'))||1,poly:kcol(txt(ps,'color'),{a:.35,c:W}),fill:txt(ps,'fill')!=='0',icon:kcol(txt(is,'color'),{a:1,c:new THREE.Color('#ffd84a')}),isc:parseFloat(txt(is,'scale'))||.35}}
 const DEF=parseStyle(null);
 let nodes=[],root=null,feat=new THREE.Group(),pick=[],ptScale=1.5,sel=null;scene.add(feat);
 const PT=new THREE.CylinderGeometry(.3,.3,.9,8);PT.translate(0,.45,0);
@@ -302,8 +302,9 @@ function build(){
     if(st.line.a>0){add(thin(outer,.12,st.line.c,st.line.a,true));if(st.width>=3)add(ribbon(outer,st.width*.12,.11,st.line.c,st.line.a,true))}}
    else if(g.t==='line'){const p=g.pts.map(q=>toL(...q));add(thin(p,.14,st.line.c,st.line.a,false));
     if(st.width>=3){add(ribbon(p,st.width*.12,.13,st.line.c,st.line.a,false));const m=midOf(p);addLabel(n,new THREE.Vector3(m[0],.3,-m[1]),lenOf(p)*3)}}
-   else{const k=st.icon.c.getHexString()+'|'+n.parent.id;if(!groups.has(k))groups.set(k,{c:st.icon.c,items:[]});const q=toL(...g.p);groups.get(k).items.push({n,v:new THREE.Vector3(q[0],0,-q[1])})}})});
- groups.forEach(G=>{const m=new THREE.InstancedMesh(PT,new THREE.MeshLambertMaterial({color:G.c}),G.items.length);m.frustumCulled=false;m.userData.items=G.items;
+   else{const k=st.icon.c.getHexString()+'|'+st.isc+'|'+n.parent.id;if(!groups.has(k))groups.set(k,{c:st.icon.c,f:st.isc/.35,items:[]});const q=toL(...g.p);groups.get(k).items.push({n,v:new THREE.Vector3(q[0],0,-q[1])})}})});
+ groups.forEach(G=>{const m=new THREE.InstancedMesh(PT,new THREE.MeshLambertMaterial({color:G.c}),G.items.length);m.frustumCulled=false;m.userData.items=G.items;m.userData.f=G.f;// f: dot size from the KML IconStyle scale (vines are smaller than trees)
+ 
   G.items.forEach((it,i)=>it.n.inst.push({m,i}));feat.add(m);pick.push(m)});
  labs.sort((a,b)=>b.pri-a.pri);apply()}
 const pv=new THREE.Vector3(),pv2=new THREE.Vector3();
@@ -330,7 +331,7 @@ function ptFit(){const d=camera.position.distanceTo(controls.target),h=view.clie
 const eff=n=>{for(let p=n;p;p=p.parent)if(!p.on)return false;return true};
 function apply(){const dirty=new Set();
  nodes.forEach(n=>{if(n.kind!=='pm')return;const v=eff(n);n.objs.forEach(o=>o.visible=v);
-  n.inst.forEach(({m,i})=>{dummy.position.copy(m.userData.items[i].v);dummy.scale.set(v?ptS:0,v?ptScale:0,v?ptS:0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);dirty.add(m)})});
+  n.inst.forEach(({m,i})=>{dummy.position.copy(m.userData.items[i].v);const f=m.userData.f||1;dummy.scale.set(v?ptS*f:0,v?ptScale:0,v?ptS*f:0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);dirty.add(m)})});
  dirty.forEach(m=>m.instanceMatrix.needsUpdate=true)}
 
 // geometry helpers for cards and fly-to

@@ -479,7 +479,7 @@ function drawDetail(){if(!det||$('sdet').hidden)return;const svg=$('sdSvg'),box=
  if(!W||!H)return;if(P.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No readings in this range</text>`;return}
  const m={l:46,r:16,t:14,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b,ref=REF[l.k]||{};
  let lo=Math.min(...P.map(p=>p.v)),hi=Math.max(...P.map(p=>p.v));if(ref.band){lo=Math.min(lo,ref.band[0]);hi=Math.max(hi,ref.band[1])}if(ref.line){lo=Math.min(lo,ref.line[0]);hi=Math.max(hi,ref.line[0])}if(ref.wp)lo=Math.min(lo,ref.wp[0]);
- const Y=nice(lo,hi,H<260?4:5),t0=P[0].t,t1=P[P.length-1].t,x=t=>m.l+(t-t0)/((t1-t0)||1)*iw,y=v=>m.t+ih-(v-Y.lo)/((Y.hi-Y.lo)||1)*ih;
+ const Y=nice(lo,hi,H<260?4:5),t0=det.x0??P[0].t,t1=det.x1??P[P.length-1].t,x=t=>m.l+(t-t0)/((t1-t0)||1)*iw,y=v=>m.t+ih-(v-Y.lo)/((Y.hi-Y.lo)||1)*ih;
  let g='';for(let v=Y.lo;v<=Y.hi+Y.st/2;v+=Y.st){const yy=y(v).toFixed(1);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy}" y2="${yy}" stroke="#26323c" stroke-width="1"/><text x="${m.l-8}" y="${+yy+4}" text-anchor="end">${+v.toFixed(3)}</text>`}
  const dayMs=864e5,short=det.h>0&&det.h<=24,step=short?(W<520?6:3)*3600e3:Math.max(1,Math.ceil((t1-t0)/dayMs*58/iw))*dayMs;let tk=new Date(t0);short?tk.setMinutes(0,0,0):tk.setHours(0,0,0,0);let tt=tk.getTime();if(tt<t0)tt+=short?3600e3:dayMs;
  if(short)while(new Date(tt).getHours()%(step/3600e3))tt+=3600e3;
@@ -508,9 +508,11 @@ const CM=[{k:'chillH',label:'Our rule',u:'units',d:0,v:r=>Math.max(0,r[2]-(r[7]|
  {k:'chillP',label:'Dynamic',u:'portions',d:1,v:r=>+r[3],when:'Dynamic model (Fishman & Erez 1987, developed in Israel for warm winters): cool hours build chill, which is fixed as a portion once enough has built; heat destroys only chill not yet fixed. Low-chill apricots and peaches need about 20–40 portions.',cols:['Chill portions'],c:r=>[(+r[3]).toFixed(2)]}];
 REF.chillU={line:[0,'0 units']};
 function setHead(cols){const tr=document.createElement('tr');cols.forEach(c=>{const th=document.createElement('th');th.textContent=c;tr.append(th)});$('sdHead').replaceChildren(tr)}
-const chillDays=()=>(SD&&SD.chill&&Array.isArray(SD.chill.days))?SD.chill.days:[];
+// cold-unit season shown and counted (owner, 2026-12-04): 30 Nov to 28 Feb
+const CH=['2026-11-30','2027-02-28'];
+const chillDays=()=>(SD&&SD.chill&&Array.isArray(SD.chill.days))?SD.chill.days.filter(r=>r[0]>=CH[0]&&r[0]<=CH[1]):[];
 const chillTot=m=>chillDays().reduce((s,r)=>s+m.v(r),0);
-const startTxt=()=>{const s=SD&&SD.chill&&SD.chill.start;return s?new Date(s+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):''};
+const startTxt=()=>{const s=CH[0];return s?new Date(s+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):''};
 function chillRow(box){const D=chillDays();if(!D.length)return;const row=document.createElement('div');row.className='srow';
  const pad=document.createElement('span');pad.style.width='16px';
  const op=document.createElement('button');op.type='button';op.className='sopen';op.setAttribute('aria-label','Open the cold units graph for the 2026–27 season');op.onclick=()=>openChill(0);
@@ -522,9 +524,9 @@ function chillRow(box){const D=chillDays();if(!D.length)return;const row=documen
 function openChill(mi){const m=CM[mi],D=chillDays();$('sdet').hidden=false;
   $('sdSeg').replaceChildren(...(CM.length<2?[]:CM).map((x,j)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-pressed',String(j===mi));b.onclick=()=>openChill(j);return b}));
  let cum=0;const pts=D.map(r=>{cum+=m.v(r);return{t:hDate(r[0]+'T00').getTime(),v:cum,day:m.v(r)}});
- det={l:{k:m.k,label:'Cold units 2026–27: '+m.label,u:m.u,d:m.d,col:'#7fd1ff'},h:9999,gap:36*3600e3,daily:true,pts};
+ det={l:{k:m.k,label:'Cold units 2026–27: '+m.label,u:m.u,d:m.d,col:'#7fd1ff'},h:9999,x0:hDate(CH[0]+'T00').getTime(),x1:hDate(CH[1]+'T00').getTime(),gap:36*3600e3,daily:true,pts};
  $('sdTitle').textContent='Cold units 2026–27: '+m.label;$('sdNow').textContent=`${cum.toFixed(m.d)} ${m.u}`;
- $('sdWhen').textContent=`${m.when} Season total since ${startTxt()}, from the sensor's hourly air temperature.`;
+ $('sdWhen').textContent=`${m.when} Season total from ${startTxt()} to 28 Feb 2027, from the sensor's hourly air temperature.`;
  const f=v=>`${v.toFixed(m.d)} ${m.u}`,stats=$('sdStats');stats.replaceChildren();
  if(D.length){const last7=D.slice(-7).reduce((s,r)=>s+m.v(r),0),best=D.reduce((a,r)=>m.v(r)>m.v(a)?r:a),miss=D.reduce((s,r)=>s+(24-r[4]),0);
   const dd=s=>new Date(s+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});

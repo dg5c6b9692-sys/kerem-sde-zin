@@ -264,6 +264,13 @@ const TREE_HEX='1e7d32';
 const TREE_PARTS=(()=>{const t=new THREE.CylinderGeometry(.05,.075,.5,7);t.translate(0,.25,0);
  const c=new THREE.IcosahedronGeometry(.42,1);c.scale(1,.9,1);c.translate(0,.82,0);
  return[[t,new THREE.MeshLambertMaterial({color:0x6b4a2b})],[c,new THREE.MeshLambertMaterial({color:0x2f9e47,flatShading:true})]]})();
+// Vines are drawn as small 3D vines at real size (owner, 2026-12-04): a trunk 0.8 m high and two arms (cordons) along the row, 0.68 m each,
+// so the arms of neighbouring vines (1.5 m apart) almost touch, with leaf clumps on the arms. VINE_ROW gives the row direction (row 19's ends).
+const VINE_HEX='5a1a78',VINE_ROW=[[30.87360172,34.80342931],[30.87310381,34.80406655]];
+const VINE_PARTS=(()=>{const merge=gs=>{const p=[],n=[];gs.forEach(g=>{g=g.index?g.toNonIndexed():g;p.push(...g.attributes.position.array);n.push(...g.attributes.normal.array)});const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(p,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));return o};
+ const tr=new THREE.BoxGeometry(.07,.8,.07);tr.translate(0,.4,0);const ar=new THREE.BoxGeometry(1.36,.05,.05);ar.translate(0,.8,0);
+ const lv=[-.55,-.25,.25,.55].map(x=>{const g=new THREE.IcosahedronGeometry(.12,0);g.translate(x,.88,0);return g});
+ return[[merge([tr,ar]),new THREE.MeshLambertMaterial({color:0x6b4a2b})],[merge(lv),new THREE.MeshLambertMaterial({color:0x5aa832,flatShading:true})]]})();
 function parseKML(text,name){
  const doc=new DOMParser().parseFromString(text,'application/xml');
  if(doc.getElementsByTagName('parsererror').length||!all(doc,'kml').length&&!all(doc,'Document').length)throw new Error('This file is not readable KML.');
@@ -308,9 +315,9 @@ function build(){
    else if(g.t==='line'){const p=g.pts.map(q=>toL(...q));add(thin(p,.14,st.line.c,st.line.a,false));
     if(st.width>=3){add(ribbon(p,st.width*.12,.13,st.line.c,st.line.a,false));const m=midOf(p);addLabel(n,new THREE.Vector3(m[0],.3,-m[1]),lenOf(p)*3)}}
    else{const k=st.icon.c.getHexString()+'|'+st.isc+'|'+n.parent.id;if(!groups.has(k))groups.set(k,{c:st.icon.c,f:st.isc/.35,items:[]});const q=toL(...g.p);groups.get(k).items.push({n,v:new THREE.Vector3(q[0],0,-q[1])})}})});
- groups.forEach(G=>{const tr=G.c.getHexString()===TREE_HEX;
+ groups.forEach(G=>{const tr=G.c.getHexString()===TREE_HEX,vn=G.c.getHexString()===VINE_HEX,vr=vn?(()=>{const a=toL(...VINE_ROW[0]),b=toL(...VINE_ROW[1]);return Math.atan2(b[1]-a[1],b[0]-a[0])})():0;
  // f: dot size from the KML IconStyle scale (vines are smaller than trees); h: a tree, so its height scales with its width
- (tr?TREE_PARTS:[[PT,new THREE.MeshLambertMaterial({color:G.c})]]).forEach(([geo,mat])=>{const m=new THREE.InstancedMesh(geo,mat,G.items.length);m.frustumCulled=false;m.userData.items=G.items;m.userData.f=G.f;m.userData.h=tr;
+ (tr?TREE_PARTS:vn?VINE_PARTS:[[PT,new THREE.MeshLambertMaterial({color:G.c})]]).forEach(([geo,mat])=>{const m=new THREE.InstancedMesh(geo,mat,G.items.length);m.frustumCulled=false;m.userData.items=G.items;m.userData.f=G.f;m.userData.h=tr;m.userData.real=vn;m.userData.rot=vr;
   G.items.forEach((it,i)=>it.n.inst.push({m,i}));feat.add(m);pick.push(m)})});
  labs.sort((a,b)=>b.pri-a.pri);apply()}
 const pv=new THREE.Vector3(),pv2=new THREE.Vector3(),PERP=new THREE.Vector3();
@@ -342,7 +349,7 @@ function ptFit(){const d=camera.position.distanceTo(controls.target),h=view.clie
 const eff=n=>{for(let p=n;p;p=p.parent)if(!p.on)return false;return true};
 function apply(){const dirty=new Set();
  nodes.forEach(n=>{if(n.kind!=='pm')return;const v=eff(n);n.objs.forEach(o=>o.visible=v);
-  n.inst.forEach(({m,i})=>{dummy.position.copy(m.userData.items[i].v);const f=m.userData.f||1;dummy.scale.set(v?ptS*f:0,v?(m.userData.h?ptS*f:ptScale):0,v?ptS*f:0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);dirty.add(m)})});
+  n.inst.forEach(({m,i})=>{dummy.position.copy(m.userData.items[i].v);const f=m.userData.f||1;dummy.rotation.set(0,m.userData.rot||0,0);if(m.userData.real)dummy.scale.setScalar(v?1:0);else dummy.scale.set(v?ptS*f:0,v?(m.userData.h?ptS*f:ptScale):0,v?ptS*f:0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);dirty.add(m)})});
  dirty.forEach(m=>m.instanceMatrix.needsUpdate=true)}
 
 // geometry helpers for cards and fly-to

@@ -268,9 +268,12 @@ const TREE_PARTS=(()=>{const t=new THREE.CylinderGeometry(.05,.075,.5,7);t.trans
 // so the arms of neighbouring vines (1.5 m apart) almost touch, with leaf clumps on the arms. VINE_ROW gives the row direction (row 19's ends).
 const VINE_HEX='5a1a78',VINE_ROW=[[30.87360172,34.80342931],[30.87310381,34.80406655]];
 const VINE_PARTS=(()=>{const merge=gs=>{const p=[],n=[];gs.forEach(g=>{g=g.index?g.toNonIndexed():g;p.push(...g.attributes.position.array);n.push(...g.attributes.normal.array)});const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(p,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));return o};
- const tr=new THREE.BoxGeometry(.07,.8,.07);tr.translate(0,.4,0);const ar=new THREE.BoxGeometry(1.36,.05,.05);ar.translate(0,.8,0);
- const lv=[-.55,-.25,.25,.55].map(x=>{const g=new THREE.IcosahedronGeometry(.12,0);g.translate(x,.88,0);return g});
- return[[merge([tr,ar]),new THREE.MeshLambertMaterial({color:0x6b4a2b})],[merge(lv),new THREE.MeshLambertMaterial({color:0x5aa832,flatShading:true})]]})();
+ const V3=(x,y,z)=>new THREE.Vector3(x,y,z),tube=(pts,r)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),16,r,7,false);
+ // a slightly bent round trunk, two round arms that rise from the head and sag a little along the row, and one green ball (the foliage) on the head (owner, 2026-12-04)
+ const tr=tube([V3(0,0,0),V3(.015,.25,.01),V3(-.01,.5,-.012),V3(.01,.72,.005),V3(0,.8,0)],.04);
+ const arm=s=>tube([V3(0,.79,0),V3(s*.12,.83,.01),V3(s*.35,.82,-.015),V3(s*.55,.8,.01),V3(s*.68,.79,0)],.022);
+ const bl=new THREE.SphereGeometry(.17,14,10);bl.scale(1,.85,1);bl.translate(0,.9,0);
+ return[[merge([tr,arm(1),arm(-1)]),new THREE.MeshLambertMaterial({color:0x6b4a2b})],[merge([bl]),new THREE.MeshLambertMaterial({color:0x5aa832})]]})();
 function parseKML(text,name){
  const doc=new DOMParser().parseFromString(text,'application/xml');
  if(doc.getElementsByTagName('parsererror').length||!all(doc,'kml').length&&!all(doc,'Document').length)throw new Error('This file is not readable KML.');

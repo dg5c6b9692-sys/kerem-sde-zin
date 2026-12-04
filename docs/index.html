@@ -353,7 +353,7 @@ function ptFit(){const d=camera.position.distanceTo(controls.target),h=view.clie
 const eff=n=>{for(let p=n;p;p=p.parent)if(!p.on)return false;return true};
 function apply(){const dirty=new Set();
  nodes.forEach(n=>{if(n.kind!=='pm')return;const v=eff(n);n.objs.forEach(o=>o.visible=v);
-  n.inst.forEach(({m,i})=>{dummy.position.copy(m.userData.items[i].v);const f=m.userData.f||1;dummy.rotation.set(0,m.userData.rot||0,0);if(m.userData.real)dummy.scale.setScalar(v?Math.max(1,.3*ptS*f/.12):0);else dummy.scale.set(v?ptS*f:0,v?(m.userData.h?ptS*f:ptScale):0,v?ptS*f:0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);dirty.add(m)})});
+  n.inst.forEach(({m,i})=>{dummy.position.copy(m.userData.items[i].v);const f=m.userData.f||1;dummy.rotation.set(0,m.userData.rot||0,0);if(m.userData.real)dummy.scale.setScalar(v?(tour?1:Math.max(1,.3*ptS*f/.12)):0);else dummy.scale.set(v?ptS*f:0,v?(m.userData.h?ptS*f:ptScale):0,v?ptS*f:0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);dirty.add(m)})});
  dirty.forEach(m=>m.instanceMatrix.needsUpdate=true)}
 
 // geometry helpers for cards and fly-to
@@ -574,7 +574,8 @@ pb.onclick=()=>{const o=main.classList.toggle('open');pb.setAttribute('aria-expa
 const needle=$('needle'),tiltBtn=$('tilt');
 // Fly tour (owner, 2026-12-04: "a fly button like in Google Earth"): circles the farm, spirals in, flies low between two apricot rows,
 // then back along two vine rows, climbs out and starts again. Any touch, wheel or key on the map stops it.
-let tour=null;const flyBtn=$('flyBtn');
+// var, not let: apply() reads it and can run before this line (vines stay real size during the tour)
+var tour=null;const flyBtn=$('flyBtn');
 function tourPlan(){const b=root&&bounds(root);if(!b)return null;const C=new THREE.Vector3((b[0]+b[2])/2,0,-(b[1]+b[3])/2),ext=Math.max(b[2]-b[0],b[3]-b[1],60);
  const ra=toL(...VINE_ROW[0]),rb=toL(...VINE_ROW[1]),u=new THREE.Vector3(rb[0]-ra[0],0,-(rb[1]-ra[1])).normalize(),w=new THREE.Vector3(-u.z,0,u.x);
  const pts=k=>{const r=[];feat.children.forEach(m=>{if(m.isInstancedMesh&&m.userData[k])m.userData.items.forEach(it=>r.push(it.v))});return r};
@@ -596,8 +597,8 @@ function tourPlan(){const b=root&&bounds(root);if(!b)return null;const C=new THR
  out.splice(1,1);
  return{segs:out,total:out.reduce((x,s)=>x+s.d,0)}}
 function tourStep(now){if(tour.t0==null)tour.t0=now;let e=((now-tour.t0)/1000)%tour.plan.total;for(const s of tour.plan.segs){if(e<=s.d){const[p,t]=s.f(e/s.d);camera.position.copy(p);controls.target.copy(t);camera.lookAt(t);return}e-=s.d}}
-function stopTour(){if(!tour)return;tour=null;flyBtn.classList.remove('on');flyBtn.textContent='Fly';const d=camera.position.distanceTo(controls.target);if(d<4)goTo(controls.target.clone(),40,null,null,900)}
-flyBtn.onclick=()=>{if(tour){stopTour();return}const plan=tourPlan();if(!plan){msg('The farm map is still loading.');return}tour={plan,t0:null};flyBtn.classList.add('on');flyBtn.textContent='Stop'};
+function stopTour(){if(!tour)return;tour=null;flyBtn.classList.remove('on');flyBtn.textContent='Fly';apply();const d=camera.position.distanceTo(controls.target);if(d<4)goTo(controls.target.clone(),40,null,null,900)}
+flyBtn.onclick=()=>{if(tour){stopTour();return}const plan=tourPlan();if(!plan){msg('The farm map is still loading.');return}tour={plan,t0:null};apply();flyBtn.classList.add('on');flyBtn.textContent='Stop'};
 ['pointerdown','wheel'].forEach(ev=>renderer.domElement.addEventListener(ev,stopTour,{passive:true}));addEventListener('keydown',e=>{if(tour&&!e.metaKey)stopTour()});
 renderer.setAnimationLoop(now=>{stepAnim(now);if(tour)tourStep(now);else controls.update();{const s=ptFit();if(Math.abs(s-ptS)/ptS>.06){ptS=s;apply()}}const az=controls.getAzimuthalAngle();needle.style.transform=`rotate(${az}rad)`;
  tiltBtn.textContent=controls.getPolarAngle()<.2?'3D':'2D';const d=camera.position.distanceTo(controls.target);beam.scale.y=ring.scale.x=ring.scale.z=Math.max(.6,d/150);beam.scale.x=beam.scale.z=Math.max(1,d/150);

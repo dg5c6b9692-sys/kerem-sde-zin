@@ -257,7 +257,8 @@ function buildGround0(){
  ground.clear();if(DEM)DEM.base=demRaw(O.lat,O.lon);
  const c=toL(TC[0],TC[1]),far=Math.hypot(c[0],c[1])>30000;
  const RINGS=far?[]:SETS.filter(S=>!(typeof PHONE!=='undefined'&&PHONE&&S.z===15));
- const box=S=>{const a=toL(...untile(S.X0,S.Y0,S.z)),b=toL(...untile(S.X0+S.NX,S.Y0+S.NY,S.z));return[a[0],b[1],b[0],a[1]]}; // [w, s, e, n] metres
+ // a ring's extent as [w, s, e, n] local metres
+ const box=S=>{const a=toL(...untile(S.X0,S.Y0,S.z)),b=toL(...untile(S.X0+S.NX,S.Y0+S.NY,S.z));return[a[0],b[1],b[0],a[1]]};
  const hole=RINGS.length?box(RINGS[0]):null;
  if(DEM&&!far){
   // sand terrain beyond the imagery, shaded by the scene lights; cells inside the outermost imagery ring are left out

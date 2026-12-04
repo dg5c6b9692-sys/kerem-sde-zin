@@ -286,7 +286,9 @@ function ribbon(pts,w,y,col,a,closed){const P=closed?pts.concat([pts[0]]):pts,po
 function thin(pts,y,col,a,closed){const g=new THREE.BufferGeometry().setFromPoints(pts.map(p=>new THREE.Vector3(p[0],y,-p[1])));
  const m=new THREE.LineBasicMaterial({color:col,transparent:a<1,opacity:a});return closed?new THREE.LineLoop(g,m):new THREE.Line(g,m)}
 const labBox=$('labels');let labs=[],labOn=true;
-function addLabel(n,v,pri){if(n.name==='Outline')return;// the whole-vineyard outline gets no map label
+// Places that keep no label on the map (the owner's choice); they stay in the Places list.
+const NOLABEL=new Set(['Outline','Fruit trees, last row (plot 5)']);
+function addLabel(n,v,pri){if(NOLABEL.has(n.name))return;
  const d=document.createElement('div');d.className='lbl';d.textContent=n.name;d.hidden=true;labBox.append(d);labs.push({n,v,pri,d,w:0})}
 function midOf(p){const L=lenOf(p);let acc=0;for(let i=1;i<p.length;i++){const s=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);if(acc+s>=L/2){const t=s?(L/2-acc)/s:0;return[p[i-1][0]+(p[i][0]-p[i-1][0])*t,p[i-1][1]+(p[i][1]-p[i-1][1])*t]}acc+=s}return p[0]}
 function build(){

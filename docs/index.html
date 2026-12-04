@@ -163,7 +163,7 @@ header h1{font:700 18px/1 Inter,sans-serif;letter-spacing:-.01em;margin:0;white-
       <div class="sheetbar"><span class="grab" aria-hidden="true"></span><b>Kerem Sde Zin data</b><button id="sheetX" type="button" aria-label="Close the data sheet">×</button></div>
       <div class="sens"><div class="sh"><b>Field sensor</b><span class="cnt" id="sUpd">loading…</span></div>
         <div id="sRows"></div>
-        <button class="btn" id="sMove" type="button">Place the sensor on the map</button>
+        <button class="btn" id="sMove" type="button">Place the sensor on the map</button><span id="sAt" role="button" tabindex="0" title="Tap to copy" style="display:block;margin:6px 0 0;color:var(--mute);font-size:12px;cursor:pointer;-webkit-user-select:text;user-select:text" hidden></span>
         <a class="btn pri" href="ndvi.html" style="justify-content:center;text-decoration:none">Satellite NDVI by block ›</a></div>
       <div class="search"><input id="q" type="search" placeholder="Search places, e.g. Barbera row 14" aria-label="Search places"></div>
       <div class="tree" id="tree"></div>
@@ -391,6 +391,8 @@ cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];anim=null});
 const SL=[{k:'air',i:1,label:'Air temperature',u:'°C',d:1,on:true,col:'#ff9f43'},{k:'rh',i:2,label:'Air humidity',u:'%',d:0,on:false,col:'#9fd3ff'},
  {k:'vwc',i:3,label:'Soil moisture, 30 cm',u:'% VWC',d:1,on:true,col:'#3ad0ff'},{k:'soil',i:4,label:'Soil temperature, 30 cm',u:'°C',d:1,on:false,col:'#ffd84a'},
  {k:'ec',i:5,label:'Pore-water EC',u:'dS/m',d:2,on:false,col:'#c79bff'}];
+// The sensor's real spot [lat,lon], built into every app (null = not known yet). A spot placed on the map overrides it on that device.
+const SENSOR_AT=null;
 const SKEY2='vearth-sensor-v1';let SD=null,sPos=null,sPlace=false;
 try{const v=JSON.parse(localStorage.getItem('vearth-sensor-v1')||'null');if(v&&Number.isFinite(v.lat)&&Number.isFinite(v.lon))sPos=v;if(v&&v.on)SL.forEach(l=>{if(l.k in v.on)l.on=!!v.on[l.k]})}catch(e){}
 const sSave=()=>{try{localStorage.setItem(SKEY2,JSON.stringify({...(sPos||{}),on:Object.fromEntries(SL.map(l=>[l.k,l.on]))}))}catch(e){}};
@@ -482,7 +484,8 @@ function openChill(mi){const m=CM[mi],D=chillDays();$('sdet').hidden=false;
  $('sdSvg').setAttribute('aria-label',`Cold hours under 7.2 °C, 2026–27, season total by day`);drawDetail()}
 const detRO=new ResizeObserver(()=>drawDetail());detRO.observe($('sdChart'));
 $('sdX').onclick=()=>{$('sdet').hidden=true};addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sdet').hidden)$('sdet').hidden=true});
-function placeSensor(){if(!sPos||sPos.guess){const b=root&&bounds(root);const c=b?fromL((b[0]+b[2])/2,(b[1]+b[3])/2):[TC[0],TC[1]];sPos={lat:c[0],lon:c[1],guess:true}}
+function placeSensor(){if(!sPos||sPos.guess){if(SENSOR_AT)sPos={lat:SENSOR_AT[0],lon:SENSOR_AT[1]};else{const b=root&&bounds(root);const c=b?fromL((b[0]+b[2])/2,(b[1]+b[3])/2):[TC[0],TC[1]];sPos={lat:c[0],lon:c[1],guess:true}}}
+ {const a=$('sAt');a.hidden=!!sPos.guess;a.textContent=`Sensor at ${sPos.lat.toFixed(6)}, ${sPos.lon.toFixed(6)} (tap to copy)`}
  const q=toL(sPos.lat,sPos.lon);sG.position.set(q[0],0,-q[1]);sNode.geoms=[{t:'pt',p:[sPos.lat,sPos.lon]}];updSensor()}
 function updSensor(){sG.visible=!!SD;if(!SD)return;const L=SD.latest||{},vw=SL.find(l=>l.k==='vwc');sHalo.visible=vw.on&&L.vwc!=null;if(L.vwc!=null)sHalo.material.color.copy(vwcCol(L.vwc));
  sNode.desc=SL.filter(l=>L[l.k]!=null).map(l=>`${l.label}: ${(+L[l.k]).toFixed(l.d)} ${l.u}`).join(' · ')+` · reading ${fmtT(L.t||'')}`+(sPos&&sPos.guess?' · position not set yet':'')}
@@ -491,6 +494,7 @@ function drawSensorLabel(){const L=SD&&SD.latest,on=SL.filter(l=>l.on&&L&&L[l.k]
  if($('sdet').hidden===false&&innerWidth<760){sLbl.hidden=true;return}
  const t=['Field sensor · '+fmtT(L.t||''),...on.map(l=>`${l.label.split(',')[0]} ${(+L[l.k]).toFixed(l.d)} ${l.u}`),cu].filter(Boolean).join('\n');if(sLbl.textContent!==t){sLbl.textContent=t;sLbl.style.whiteSpace='pre'}
  sLbl.hidden=false}
+$('sAt').onclick=()=>{if(!sPos)return;const t=sPos.lat.toFixed(6)+','+sPos.lon.toFixed(6);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('sAt').textContent='Copied: '+t}).catch(()=>{})};
 $('sMove').onclick=()=>{sPlace=!sPlace;$('sMove').textContent=sPlace?'Tap the map where the sensor is…':'Place the sensor on the map';$('sMove').classList.toggle('pri',sPlace);if(sPlace)closePanel()};
 fetch('data/sensor.json?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{if(!j||!Array.isArray(j.hours))throw 0;if(FRESH)return;SD=j;lastFetch=Date.now();renderSensor();placeSensor();showAge()}).catch(()=>{$('sUpd').textContent='no data';$('sMove').hidden=true});
 function pickAt(){ray.params.Line.threshold=Math.max(.3,camera.position.distanceTo(controls.target)*.006);

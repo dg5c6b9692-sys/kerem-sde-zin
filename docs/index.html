@@ -118,7 +118,7 @@ header h1{font:700 18px/1 Inter,sans-serif;letter-spacing:-.01em;margin:0;white-
 .days th{color:var(--mute);font-weight:500}
 .slbl{position:relative;padding:8px 11px;border-radius:8px;background:rgba(10,14,18,.86);border:1px solid #3ad0ff;font:600 13px/1.3 Inter,sans-serif;white-space:nowrap;pointer-events:none}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.lbl{position:absolute;left:0;top:0;font:600 12px/1.2 Inter,sans-serif;color:#fff;white-space:nowrap;text-shadow:0 0 3px #000,0 0 6px rgba(0,0,0,.8)}
+.lbl{position:absolute;left:0;top:0;transform-origin:50% 50%;font:600 12px/1.2 Inter,sans-serif;color:#fff;white-space:nowrap;text-shadow:0 0 3px #000,0 0 6px rgba(0,0,0,.8)}
 .tip{position:absolute;left:0;top:0;padding:4px 8px;border-radius:6px;background:rgba(10,14,18,.88);font-size:13px;white-space:nowrap;pointer-events:none;max-width:70%;overflow:hidden;text-overflow:ellipsis}
 .meas{position:relative;width:100%;background:rgba(20,28,35,.95);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}
 .mb{display:flex;flex-wrap:wrap;gap:6px}
@@ -304,12 +304,18 @@ function build(){
  groups.forEach(G=>{const m=new THREE.InstancedMesh(PT,new THREE.MeshLambertMaterial({color:G.c}),G.items.length);m.frustumCulled=false;m.userData.items=G.items;
   G.items.forEach((it,i)=>it.n.inst.push({m,i}));feat.add(m);pick.push(m)});
  labs.sort((a,b)=>b.pri-a.pri);apply()}
-const pv=new THREE.Vector3();
-function drawLabels(){const w=view.clientWidth,h=view.clientHeight,placed=[];
+const pv=new THREE.Vector3(),pv2=new THREE.Vector3();
+// Map labels lie along the vine rows: the row direction comes from the first "... row N" line in the KML.
+let RD=null,RDfor=null;
+function rowDir(){if(RDfor===root)return RD;RDfor=root;RD=null;const n=nodes.find(n=>n.kind==='pm'&&/ row \d+$/.test(n.name)&&n.geoms&&n.geoms[0]&&n.geoms[0].t==='line');
+ if(n){const p=n.geoms[0].pts,a=toL(...p[0]),b=toL(...p[p.length-1]);const v=new THREE.Vector3(b[0]-a[0],0,-(b[1]-a[1]));if(v.lengthSq()>0)RD=v.normalize()}return RD}
+function drawLabels(){const w=view.clientWidth,h=view.clientHeight,placed=[],rd=rowDir();
  labs.forEach(L=>{let show=labOn&&eff(L.n);
   if(show){pv.copy(L.v).project(camera);show=pv.z<1&&Math.abs(pv.x)<1.05&&Math.abs(pv.y)<1.05}
-  if(show){const ww=L.d.offsetWidth;if(ww)L.w=ww;const wd=L.w||L.n.name.length*7+8,x=(pv.x+1)/2*w,y=(1-pv.y)/2*h,r=[x-wd/2-4,y-10,x+wd/2+4,y+10];
-   show=!placed.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]);if(show){placed.push(r);L.d.style.transform=`translate(${(x-wd/2).toFixed(1)}px,${(y-8).toFixed(1)}px)`}}
+  if(show){const ww=L.d.offsetWidth;if(ww)L.w=ww;const wd=L.w||L.n.name.length*7+8,x=(pv.x+1)/2*w,y=(1-pv.y)/2*h;
+   let ang=0;if(rd){pv2.copy(L.v).addScaledVector(rd,5).project(camera);const dx=(pv2.x+1)/2*w-x,dy=(1-pv2.y)/2*h-y;if(dx*dx+dy*dy>1){ang=Math.atan2(dy,dx);if(ang>Math.PI/2)ang-=Math.PI;else if(ang<-Math.PI/2)ang+=Math.PI}}
+   const c=Math.abs(Math.cos(ang)),s=Math.abs(Math.sin(ang)),hw=(wd*c+16*s)/2+4,hh=(wd*s+16*c)/2+2,r=[x-hw,y-hh,x+hw,y+hh];
+   show=!placed.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]);if(show){placed.push(r);L.d.style.transform=`translate(${(x-wd/2).toFixed(1)}px,${(y-8).toFixed(1)}px) rotate(${ang.toFixed(3)}rad)`}}
   if(L.d.hidden===show)L.d.hidden=!show})}
 const dummy=new THREE.Object3D();
 const eff=n=>{for(let p=n;p;p=p.parent)if(!p.on)return false;return true};

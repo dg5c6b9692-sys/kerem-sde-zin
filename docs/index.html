@@ -193,6 +193,7 @@ header h1{font:700 18px/1 Inter,sans-serif;letter-spacing:-.01em;margin:0;white-
       <div class="tip" id="tip" hidden></div>
       <div class="tl">
       <div class="slbl" id="sLbl" hidden></div>
+      <div class="slbl" id="cLbl" style="border-color:#7fd1ff" hidden></div>
       <div class="meas" id="meas" hidden><b>Measure</b><span id="mText">Click on the ground to add points.</span>
         <div class="mb"><button class="btn" id="mUndo" type="button">Undo</button><button class="btn" id="mClear" type="button">Clear</button><button class="btn" id="mDone" type="button">Done</button></div></div>
       <div class="card" id="card" hidden>
@@ -544,9 +545,12 @@ function placeSensor(){if(!sPos||sPos.guess){if(SENSOR_AT)sPos={lat:SENSOR_AT[0]
 function updSensor(){sG.visible=!!SD;if(!SD)return;const L=SD.latest||{},vw=SL.find(l=>l.k==='vwc');sHalo.visible=vw.on&&L.vwc!=null;if(L.vwc!=null)sHalo.material.color.copy(vwcCol(L.vwc));
  sNode.desc=SL.filter(l=>L[l.k]!=null).map(l=>`${l.label}: ${(+L[l.k]).toFixed(l.d)} ${l.u}`).join(' · ')+` · reading ${fmtT(L.t||'')}`+(sPos&&sPos.guess?' · position not set yet':'')}
 const sLbl=$('sLbl'),sv=new THREE.Vector3();
-function drawSensorLabel(){const L=SD&&SD.latest,on=SL.filter(l=>l.on&&L&&L[l.k]!=null),cu=chillDays().length?`Cold units since ${startTxt()}: ${chillTot(CM[0]).toFixed(0)}`:'';if(!SD||(!on.length&&!cu)){sLbl.hidden=true;return}
- if($('sdet').hidden===false&&innerWidth<760){sLbl.hidden=true;return}
- const t=['Field sensor · '+fmtT(L.t||''),...on.map(l=>`${l.label.split(',')[0]} ${(+L[l.k]).toFixed(l.d)} ${l.u}`),cu].filter(Boolean).join('\n');if(sLbl.textContent!==t){sLbl.textContent=t;sLbl.style.whiteSpace='pre'}
+// two boxes top left: the field sensor's latest values, and under it the 4 cold-unit models (owner, 2026-12-04)
+function drawSensorLabel(){const L=SD&&SD.latest,on=SL.filter(l=>l.on&&L&&L[l.k]!=null),cl=$('cLbl'),hide=!SD||($('sdet').hidden===false&&innerWidth<760);
+ const cu=chillDays().length?['Cold units since '+startTxt(),...CM.map(m=>`${m.label}: ${chillTot(m).toFixed(m.d)} ${m.u}`)].join('\n'):'';
+ if(hide||!cu)cl.hidden=true;else{if(cl.textContent!==cu){cl.textContent=cu;cl.style.whiteSpace='pre'}cl.hidden=false}
+ if(hide||!on.length){sLbl.hidden=true;return}
+ const t=['Field sensor · '+fmtT(L.t||''),...on.map(l=>`${l.label.split(',')[0]} ${(+L[l.k]).toFixed(l.d)} ${l.u}`)].join('\n');if(sLbl.textContent!==t){sLbl.textContent=t;sLbl.style.whiteSpace='pre'}
  sLbl.hidden=false}
 $('sAt').onclick=()=>{if(!sPos)return;const t=sPos.lat.toFixed(6)+','+sPos.lon.toFixed(6);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('sAt').textContent='Copied: '+t}).catch(()=>{})};
 $('sMove').onclick=()=>{sPlace=!sPlace;$('sMove').textContent=sPlace?'Tap the map where the sensor is…':'Place the sensor on the map';$('sMove').classList.toggle('pri',sPlace);if(sPlace)closePanel()};

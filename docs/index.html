@@ -236,18 +236,50 @@ controls.touches={ONE:THREE.TOUCH.PAN,TWO:THREE.TOUCH.DOLLY_ROTATE};
 controls.screenSpacePanning=false;controls.maxPolarAngle=Math.PI*.47;controls.minDistance=4;controls.maxDistance=18000;controls.enableDamping=true;controls.dampingFactor=.12;
 const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()});ro.observe(view);
 
-// ground: sand plane + bundled satellite tiles
+// ground (2026-12-04, owner asked for real relief): the satellite rings are draped on Copernicus DEM GLO-30 (30 m),
+// and beyond them a shaded sand terrain from the same DEM at about 155 m runs out to about 25 km (tiles/dem.json, scripts/dem_fetch.sh).
+// The farm stays flat at height 0 (relief fades in between FLAT0 and FLAT1 metres from the centre), so vines, trees, labels and the ruler are unchanged.
 const ground=new THREE.Group();scene.add(ground);const loader=new THREE.TextureLoader();
-function buildGround(){
- ground.clear();
- const sand=new THREE.Mesh(new THREE.PlaneGeometry(40000,40000).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xb59f7c,depthWrite:false}));sand.position.y=-.06;sand.renderOrder=-6;ground.add(sand);
- const c=toL(TC[0],TC[1]);if(Math.hypot(c[0],c[1])>30000){$('credit').textContent='No imagery bundled for this area';return}
- $('credit').textContent='Imagery © Esri, Maxar, Earthstar Geographics (bundled around Sde Boker)';
+let DEM=null;const FLAT0=350,FLAT1=900;
+function demGrid(G,lat,lon){const b=G.bbox,x=(lon-b[0])/(b[2]-b[0])*G.w-.5,y=(b[3]-lat)/(b[3]-b[1])*G.h-.5;if(x<0||y<0||x>G.w-1||y>G.h-1)return null;
+ const x0=Math.floor(x),y0=Math.floor(y),x1=Math.min(x0+1,G.w-1),y1=Math.min(y0+1,G.h-1),fx=x-x0,fy=y-y0,A=G.a,W=G.w;
+ return((A[y0*W+x0]*(1-fx)+A[y0*W+x1]*fx)*(1-fy)+(A[y1*W+x0]*(1-fx)+A[y1*W+x1]*fx)*fy)/10}
+const demRaw=(lat,lon)=>{const v=demGrid(DEM.inner,lat,lon);return v!=null?v:(demGrid(DEM.outer,lat,lon)??DEM.base)};
+function hAt(e,n){if(!DEM)return 0;const d=Math.hypot(e,n);if(d<=FLAT0)return 0;const t=Math.min(1,(d-FLAT0)/(FLAT1-FLAT0)),k=t*t*(3-2*t);return k*(demRaw(...fromL(e,n))-DEM.base)}
+const demReady=fetch('tiles/dem.json').then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.grids||!j.grids.inner||!j.grids.outer)return;const g={};
+ for(const k in j.grids){const G=j.grids[k],s=atob(G.b64),a=new Int16Array(G.w*G.h);for(let i=0;i<a.length;i++){const v=s.charCodeAt(2*i)|(s.charCodeAt(2*i+1)<<8);a[i]=v>32767?v-65536:v}g[k]={w:G.w,h:G.h,bbox:G.bbox,a}}
+ DEM=g;DEM.base=0;DEM.base=demRaw(O.lat,O.lon)}).catch(()=>{});
+// a plane from nw to se (local [east, north] metres) with a vertex about every `seg` metres, lifted to the terrain
+function terrainGeom(nw,se,seg){const W=se[0]-nw[0],H=nw[1]-se[1],g=new THREE.PlaneGeometry(W,H,DEM?Math.max(1,Math.ceil(W/seg)):1,DEM?Math.max(1,Math.ceil(H/seg)):1).rotateX(-Math.PI/2);
+ if(DEM){const cx=(nw[0]+se[0])/2,cn=(nw[1]+se[1])/2,p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,hAt(cx+p.getX(i),cn-p.getZ(i)))}return g}
+function buildGround(){demReady.then(buildGround0)}
+function buildGround0(){
+ ground.clear();if(DEM)DEM.base=demRaw(O.lat,O.lon);
+ const c=toL(TC[0],TC[1]),far=Math.hypot(c[0],c[1])>30000;
+ const RINGS=far?[]:SETS.filter(S=>!(typeof PHONE!=='undefined'&&PHONE&&S.z===15));
+ const box=S=>{const a=toL(...untile(S.X0,S.Y0,S.z)),b=toL(...untile(S.X0+S.NX,S.Y0+S.NY,S.z));return[a[0],b[1],b[0],a[1]]}; // [w, s, e, n] metres
+ const hole=RINGS.length?box(RINGS[0]):null;
+ if(DEM&&!far){
+  // sand terrain beyond the imagery, shaded by the scene lights; cells inside the outermost imagery ring are left out
+  const G=DEM.outer,a=toL(G.bbox[3],G.bbox[0]),b=toL(G.bbox[1],G.bbox[2]),R=Math.min(-a[0],b[0],a[1],-b[1])-200,step=155,n=Math.floor(2*R/step),pos=[],idx=[];
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const e=-R+i*step,no=R-j*step;pos.push(e,hAt(e,no)-3,-no)}
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const e0=-R+i*step,e1=e0+step,n0=R-(j+1)*step,n1=n0+step;
+   if(hole&&e0>=hole[0]+step&&e1<=hole[2]-step&&n0>=hole[1]+step&&n1<=hole[3]-step)continue;
+   const p=j*(n+1)+i;idx.push(p,p+n+1,p+1,p+1,p+n+1,p+n+2)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0x8f7a5e}));m.renderOrder=-6;ground.add(m)}
+ else{const sand=new THREE.Mesh(new THREE.PlaneGeometry(40000,40000).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xb59f7c,depthWrite:false}));sand.position.y=-.06;sand.renderOrder=-6;ground.add(sand)}
+ if(far){$('credit').textContent='No imagery bundled for this area';return}
+ $('credit').textContent='Imagery © Esri, Maxar, Earthstar Geographics · terrain Copernicus DEM 30 m (ESA)';
  const an=renderer.capabilities.getMaxAnisotropy();
- SETS.filter(S=>!(PHONE&&S.z===15)).forEach(S=>{for(let i=0;i<S.NX;i++)for(let j=0;j<S.NY;j++){const X=S.X0+i,Y=S.Y0+j,nw=toL(...untile(X,Y,S.z)),se=toL(...untile(X+1,Y+1,S.z));
-  const mat=new THREE.MeshBasicMaterial({color:0xb59f7c,depthWrite:S.ro===0});
+ RINGS.forEach((S,ri)=>{const inner=RINGS[ri+1]?box(RINGS[ri+1]):null,lvl=RINGS.length-1-ri;
+  for(let i=0;i<S.NX;i++)for(let j=0;j<S.NY;j++){const X=S.X0+i,Y=S.Y0+j,nw=toL(...untile(X,Y,S.z)),se=toL(...untile(X+1,Y+1,S.z));
+  // a tile wholly under the next finer ring is not drawn
+  if(inner&&nw[0]>=inner[0]&&se[0]<=inner[2]&&se[1]>=inner[1]&&nw[1]<=inner[3])continue;
+  // finer rings are drawn later and pulled towards the camera; coarser ones sit slightly lower
+  const mat=new THREE.MeshBasicMaterial({color:0xb59f7c,polygonOffset:true,polygonOffsetFactor:-(4-lvl),polygonOffsetUnits:-4*(4-lvl)});
   loader.load(`tiles/${S.z}_${X}_${Y}.jpg`,t=>{t.anisotropy=an;mat.map=t;mat.color.set(0xffffff);mat.needsUpdate=true});
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(se[0]-nw[0],nw[1]-se[1]).rotateX(-Math.PI/2),mat);m.position.set((nw[0]+se[0])/2,S.ro*.01,-(nw[1]+se[1])/2);m.renderOrder=S.ro;ground.add(m)}})}
+  const m=new THREE.Mesh(terrainGeom(nw,se,30),mat);m.position.set((nw[0]+se[0])/2,-.4*lvl+S.ro*.01,-(nw[1]+se[1])/2);m.renderOrder=S.ro;ground.add(m)}})}
 
 // KML parsing
 const kid=(el,n)=>el?[...el.children].find(c=>c.localName===n):null;

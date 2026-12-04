@@ -288,15 +288,15 @@ function thin(pts,y,col,a,closed){const g=new THREE.BufferGeometry().setFromPoin
 const labBox=$('labels');let labs=[],labOn=true;
 // Places that keep no label on the map (the owner's choice); they stay in the Places list.
 const NOLABEL=new Set(['Outline','Experimental orchard, last row (plot 5)']);
-function addLabel(n,v,pri){if(NOLABEL.has(n.name))return;
- const d=document.createElement('div');d.className='lbl';d.textContent=n.name;d.hidden=true;labBox.append(d);labs.push({n,v,pri,d,w:0})}
+function addLabel(n,v,pri,outer){if(NOLABEL.has(n.name))return;
+ const d=document.createElement('div');d.className='lbl';d.textContent=n.name;d.hidden=true;labBox.append(d);labs.push({n,v,pri,d,w:0,outer})}
 function midOf(p){const L=lenOf(p);let acc=0;for(let i=1;i<p.length;i++){const s=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);if(acc+s>=L/2){const t=s?(L/2-acc)/s:0;return[p[i-1][0]+(p[i][0]-p[i-1][0])*t,p[i-1][1]+(p[i][1]-p[i-1][1])*t]}acc+=s}return p[0]}
 function build(){
  feat.clear();pick=[];const groups=new Map();let layer=0;labBox.replaceChildren();labs=[];
  nodes.filter(n=>n.kind==='pm').forEach(n=>{const st=n.style,add=o=>{o.userData.pm=n;n.objs.push(o);feat.add(o);pick.push(o)};
   n.geoms.forEach(g=>{
    if(g.t==='poly'){const outer=g.outer.map(p=>toL(...p));layer++;
-    const cx=outer.reduce((s,p)=>s+p[0],0)/outer.length,cy=outer.reduce((s,p)=>s+p[1],0)/outer.length;addLabel(n,new THREE.Vector3(cx,.3,-cy),areaOf(outer));
+    const cx=outer.reduce((s,p)=>s+p[0],0)/outer.length,cy=outer.reduce((s,p)=>s+p[1],0)/outer.length;addLabel(n,new THREE.Vector3(cx,.3,-cy),areaOf(outer),outer);
     if(st.fill&&st.poly.a>0){const sh=new THREE.Shape(outer.map(p=>new THREE.Vector2(p[0],p[1])));g.inner.forEach(r=>sh.holes.push(new THREE.Path(r.map(p=>{const q=toL(...p);return new THREE.Vector2(q[0],q[1])}))));
      const geo=new THREE.ShapeGeometry(sh);geo.rotateX(-Math.PI/2);const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:st.poly.c,transparent:true,opacity:st.poly.a,depthWrite:false,side:THREE.DoubleSide}));m.position.y=.05+layer*.003;add(m)}
     if(st.line.a>0){add(thin(outer,.12,st.line.c,st.line.a,true));if(st.width>=3)add(ribbon(outer,st.width*.12,.11,st.line.c,st.line.a,true))}}
@@ -307,7 +307,7 @@ function build(){
  
   G.items.forEach((it,i)=>it.n.inst.push({m,i}));feat.add(m);pick.push(m)});
  labs.sort((a,b)=>b.pri-a.pri);apply()}
-const pv=new THREE.Vector3(),pv2=new THREE.Vector3();
+const pv=new THREE.Vector3(),pv2=new THREE.Vector3(),PERP=new THREE.Vector3();
 // Map labels lie along the vine rows: the row direction comes from the first "... row N" line in the KML.
 let RD=null,RDfor=null;
 function rowDir(){if(RDfor===root)return RD;RDfor=root;RD=null;const n=nodes.find(n=>n.kind==='pm'&&/ row \d+$/.test(n.name)&&n.geoms&&n.geoms[0]&&n.geoms[0].t==='line');
@@ -315,12 +315,17 @@ function rowDir(){if(RDfor===root)return RD;RDfor=root;RD=null;const n=nodes.fin
 function drawLabels(){const w=view.clientWidth,h=view.clientHeight,placed=[],rd=rowDir();
  labs.forEach(L=>{let show=labOn&&eff(L.n);
   if(show){pv.copy(L.v).project(camera);show=pv.z<1&&Math.abs(pv.x)<1.05&&Math.abs(pv.y)<1.05}
-  if(show){const ww=L.d.offsetWidth;if(ww)L.w=ww;const wd=L.w||L.n.name.length*7+8,x=(pv.x+1)/2*w,y=(1-pv.y)/2*h;
+  if(show){const ww=L.d.offsetWidth;if(ww)L.w=ww*12/(L.fs||12);let wd=L.w||L.n.name.length*7+8,fs=12,room=99;const x=(pv.x+1)/2*w,y=(1-pv.y)/2*h;
    let ang=0;if(rd){pv2.copy(L.v).addScaledVector(rd,5).project(camera);const dx=(pv2.x+1)/2*w-x,dy=(1-pv2.y)/2*h-y;if(dx*dx+dy*dy>1){ang=Math.atan2(dy,dx);if(ang>Math.PI/2)ang-=Math.PI;else if(ang<-Math.PI/2)ang+=Math.PI}}
+   // Area names fit inside their own area (owner, 2026-12-04): the font shrinks with the area on screen and the name hides below 6.5 px, so small areas are read by zooming in.
+   if(rd&&L.outer){if(!L.ext){let a0=1e9,a1=-1e9,c0=1e9,c1=-1e9;for(const p of L.outer){const A=p[0]*rd.x-p[1]*rd.z,Q=-p[0]*rd.z-p[1]*rd.x;a0=Math.min(a0,A);a1=Math.max(a1,A);c0=Math.min(c0,Q);c1=Math.max(c1,Q)}L.ext=[a1-a0,c1-c0]}
+    pv2.copy(L.v).addScaledVector(rd,5).project(camera);const pa=Math.hypot((pv2.x-pv.x)/2*w,(pv2.y-pv.y)/2*h)/5;
+    pv2.copy(L.v).addScaledVector(PERP.set(-rd.z,0,rd.x),5).project(camera);const pc=Math.hypot((pv2.x-pv.x)/2*w,(pv2.y-pv.y)/2*h)/5;
+    fs=Math.round(2*Math.min(12,12*.92*L.ext[0]*pa/wd,.7*L.ext[1]*pc))/2;if(fs<6.5)show=false;wd*=fs/12;room=Math.max(0,L.ext[1]*pc/2-8*fs/12)}
    // Overlap test in the labels' own (tilted) frame; on a clash, slide the label across the rows a little before giving up.
-   const c=Math.cos(ang),s=Math.sin(ang),hw=wd/2+3,hh=8,hit=(X,Y)=>placed.some(q=>{const dx=X-q.x,dy=Y-q.y;return Math.abs(dx*c+dy*s)<hw+q.hw&&Math.abs(dy*c-dx*s)<hh+q.hh});
-   let X=x,Y=y;show=false;for(const o of [0,17,-17,34,-34,51,-51]){X=x-s*o;Y=y+c*o;if(!hit(X,Y)){show=true;break}}
-   if(show){placed.push({x:X,y:Y,hw,hh});L.d.style.transform=`translate(${(X-wd/2).toFixed(1)}px,${(Y-8).toFixed(1)}px) rotate(${ang.toFixed(3)}rad)`}}
+   const c=Math.cos(ang),s=Math.sin(ang),hw=wd/2+3,hh=8*fs/12,hit=(X,Y)=>placed.some(q=>{const dx=X-q.x,dy=Y-q.y;return Math.abs(dx*c+dy*s)<hw+q.hw&&Math.abs(dy*c-dx*s)<hh+q.hh});
+   let X=x,Y=y;const ok=show;show=false;if(ok)for(const o of [0,17,-17,34,-34,51,-51]){if(Math.abs(o)>room)continue;X=x-s*o;Y=y+c*o;if(!hit(X,Y)){show=true;break}}
+   if(show){placed.push({x:X,y:Y,hw,hh});if(L.fs!==fs){L.fs=fs;L.d.style.fontSize=fs+"px"}L.d.style.transform=`translate(${(X-wd/2).toFixed(1)}px,${(Y-hh).toFixed(1)}px) rotate(${ang.toFixed(3)}rad)`}}
   if(L.d.hidden===show)L.d.hidden=!show})}
 const dummy=new THREE.Object3D();
 // Points (trees, vines, markers) keep about the size of the label text on screen (about 5 px across at the default Point size),

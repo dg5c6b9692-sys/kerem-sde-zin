@@ -276,8 +276,8 @@ function buildGround0(){
   for(let i=0;i<S.NX;i++)for(let j=0;j<S.NY;j++){const X=S.X0+i,Y=S.Y0+j,nw=toL(...untile(X,Y,S.z)),se=toL(...untile(X+1,Y+1,S.z));
   // a tile wholly under the next finer ring is not drawn
   if(inner&&nw[0]>=inner[0]&&se[0]<=inner[2]&&se[1]>=inner[1]&&nw[1]<=inner[3])continue;
-  // finer rings are drawn later and pulled towards the camera; coarser ones sit slightly lower
-  const mat=new THREE.MeshBasicMaterial({color:0xb59f7c,polygonOffset:true,polygonOffsetFactor:-(4-lvl),polygonOffsetUnits:-4*(4-lvl)});
+  // coarser rings are pushed back in depth and sit slightly lower, so finer rings and the farm shapes win
+  const mat=new THREE.MeshBasicMaterial({color:0xb59f7c,polygonOffset:lvl>0,polygonOffsetFactor:lvl,polygonOffsetUnits:4*lvl});
   loader.load(`tiles/${S.z}_${X}_${Y}.jpg`,t=>{t.anisotropy=an;mat.map=t;mat.color.set(0xffffff);mat.needsUpdate=true});
   const m=new THREE.Mesh(terrainGeom(nw,se,30),mat);m.position.set((nw[0]+se[0])/2,-.4*lvl+S.ro*.01,-(nw[1]+se[1])/2);m.renderOrder=S.ro;ground.add(m)}})}
 

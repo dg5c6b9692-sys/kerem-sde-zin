@@ -493,7 +493,7 @@ function renderSensor(){addEce();const box=$('sRows');box.replaceChildren();if(!
   v.textContent=L[l.k]==null?'–':`${(+L[l.k]).toFixed(l.d)} ${l.u}`;op.append(nm,v);
   op.insertAdjacentHTML('beforeend',spark(vals,l.col));const mm=document.createElement('div');mm.className='mm';
   const a=document.createElement('span'),b=document.createElement('span');a.textContent=ok.length?`14 days: ${Math.min(...ok).toFixed(l.d)}–${Math.max(...ok).toFixed(l.d)}`:'';b.className='go';b.textContent='Open graph ›';mm.append(a,b);op.append(mm);row.append(cb,op);box.append(row)});
- chillRow(box);updSensor()}
+ chillRow(box);manualRow(box);updSensor()}
 // detail graph for one sensor layer: range buttons, stats, line chart with crosshair, reference lines, day-by-day table
 const REF={vwc:{band:[22,24,'field capacity 22–24 %'],line:[16,'irrigate at 16 %'],wp:[9,'wilting point ~9 %'],sk:[20,'above 20 %: skip 1 run']},ec:{line:[4,'irrigate above 4 dS/m']},ece:{line:[1.5,'grape threshold 1.5 dS/m']},bat:{line:[3.8,'low battery 3.8 V']}};
 // 30 days uses the hourly data (sensor.json keeps 720 hours); All (h 0) uses the daily means in sensor.json "days" (owner, 2026-12-04)
@@ -529,7 +529,7 @@ function openDetail(l){det={l,h:det&&det.l===l?det.h:168};$('sdet').hidden=false
  const tb=$('sdDays');tb.replaceChildren(...[...byDay].reverse().map(([k,o])=>{const tr=document.createElement('tr');[k,o.mn.toFixed(l.d),o.mx.toFixed(l.d),(o.s/o.n).toFixed(l.d)].forEach(c=>{const td=document.createElement('td');td.textContent=c;tr.append(td)});return tr}));
  $('sdSvg').setAttribute('aria-label',det.daily?`${l.label}, whole record, daily averages`:`${l.label}, last ${RANGES.find(r=>r[0]===det.h)[1]}, hourly`);drawDetail()}
 function drawDetail(){if(!det||$('sdet').hidden)return;const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=box.clientHeight,P=det.pts,l=det.l;
- if(!W||!H)return;if(P.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No readings in this range</text>`;return}
+ if(!W||!H)return;if(P.length<(det.dots?1:2)){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No readings in this range</text>`;return}
  const m={l:46,r:16,t:14,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b,ref=REF[l.k]||{};
  let lo=Math.min(...P.map(p=>p.v)),hi=Math.max(...P.map(p=>p.v));if(det.pts2&&det.pts2.length){lo=Math.min(lo,...det.pts2.map(p=>p.v));hi=Math.max(hi,...det.pts2.map(p=>p.v))}if(ref.band){lo=Math.min(lo,ref.band[0]);hi=Math.max(hi,ref.band[1])}if(ref.line){lo=Math.min(lo,ref.line[0]);hi=Math.max(hi,ref.line[0])}if(ref.wp)lo=Math.min(lo,ref.wp[0]);
  const Y=nice(lo,hi,H<260?4:5),t0=det.x0??P[0].t,t1=det.x1??P[P.length-1].t,x=t=>m.l+(t-t0)/((t1-t0)||1)*iw,y=v=>m.t+ih-(v-Y.lo)/((Y.hi-Y.lo)||1)*ih;
@@ -544,13 +544,15 @@ function drawDetail(){if(!det||$('sdet').hidden)return;const svg=$('sdSvg'),box=
  let d='';P.forEach((p,i)=>{d+=(i&&p.t-P[i-1].t<=(det.gap||3*3600e3)?'L':'M')+x(p.t).toFixed(1)+' '+y(p.v).toFixed(1)});
  g+=`<path d="${d}" fill="none" stroke="${l.col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
  if(det.pts2&&det.pts2.length){let d2='';det.pts2.forEach((p,i,A)=>{d2+=(i&&p.t-A[i-1].t<=(det.gap||3*3600e3)?'L':'M')+x(p.t).toFixed(1)+' '+y(p.v).toFixed(1)});const q=det.pts2[det.pts2.length-1];
-  g+=`<path d="${d2}" fill="none" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 3" stroke-linejoin="round"/><text x="${W-m.r-6}" y="${(y(q.v)-8).toFixed(1)}" text-anchor="end" style="fill:#ffe58a">ECe (estimated)</text>`}
+  g+=`<path d="${d2}" fill="none" stroke="${det.p2col||'#ffd84a'}" stroke-width="2" stroke-dasharray="${det.p2col?'none':'6 3'}" stroke-linejoin="round"/>`+(det.p2lab?'':`<text x="${W-m.r-6}" y="${(y(q.v)-8).toFixed(1)}" text-anchor="end" style="fill:#ffe58a">ECe (estimated)</text>`)}
+ // manual readings: a dot per reading and a name at each line's last point
+ if(det.dots)[[P,l.col,det.p1lab],[det.pts2||[],det.p2col,det.p2lab]].forEach(([A,c,lb])=>{A.forEach(p=>{g+=`<circle cx="${x(p.t).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4" fill="${c}" stroke="#12191f" stroke-width="1.5"/>`});const q=A[A.length-1];if(q&&lb)g+=`<text x="${(x(q.t)-9).toFixed(1)}" y="${(y(q.v)+4).toFixed(1)}" text-anchor="end" style="fill:${c}">${lb}</text>`});
  g+=`<line id="sdCross" y1="${m.t}" y2="${m.t+ih}" stroke="#e9eef2" stroke-width="1" visibility="hidden"/><circle id="sdDot" r="4.5" fill="${l.col}" stroke="#12191f" stroke-width="2" visibility="hidden"/>`;
  g+=`<rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" id="sdHit"/>`;svg.innerHTML=g;
  const hitR=$('sdHit'),cr=$('sdCross'),dot=$('sdDot'),tipE=$('sdTip');
  const mv=e=>{const r=svg.getBoundingClientRect(),px=e.clientX-r.left,t=t0+(px-m.l)/iw*(t1-t0);let b=P[0];for(const p of P)if(Math.abs(p.t-t)<Math.abs(b.t-t))b=p;
   const X=x(b.t),Yv=y(b.v);cr.setAttribute('x1',X);cr.setAttribute('x2',X);cr.setAttribute('visibility','visible');dot.setAttribute('cx',X);dot.setAttribute('cy',Yv);dot.setAttribute('visibility','visible');
-  tipE.textContent=`${det.daily?new Date(b.t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):new Date(b.t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${b.v.toFixed(l.d)} ${l.u}${b.day!=null?` (that day ${b.day>=0?'+':''}${b.day.toFixed(l.d)})`:''}`;if(det.pts2){const q=det.pts2.find(p=>p.t===b.t);if(q)tipE.textContent+=` · ECe ≈ ${q.v.toFixed(2)}`}tipE.hidden=false;
+  tipE.textContent=`${det.daily?new Date(b.t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):new Date(b.t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${b.v.toFixed(l.d)} ${l.u}${b.day!=null?` (that day ${b.day>=0?'+':''}${b.day.toFixed(l.d)})`:''}`;if(det.pts2&&!det.p2lab){const q=det.pts2.find(p=>p.t===b.t);if(q)tipE.textContent+=` · ECe ≈ ${q.v.toFixed(2)}`}if(b.tip)tipE.textContent=b.tip;tipE.hidden=false;
   const tw=tipE.offsetWidth;tipE.style.transform=`translate(${Math.round(Math.min(Math.max(X-tw/2,0),W-tw))}px,${Math.round(Math.max(0,Yv-44))}px)`};
  const out=()=>{cr.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden');tipE.hidden=true};
  hitR.addEventListener('pointermove',mv);hitR.addEventListener('pointerdown',mv);hitR.addEventListener('pointerleave',out)}
@@ -596,6 +598,33 @@ function openChill(mi){const m=CM[mi],D=chillDays();$('sdet').hidden=false;
  setHead(['Day',...m.cols,'That day','Season total','Air min °C','Air max °C']);let run=0;const rows=D.map(r=>{run+=m.v(r);return[new Date(r[0]+'T00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}),...m.c(r),m.v(r).toFixed(m.d),run.toFixed(m.d),(+r[5]).toFixed(1),(+r[6]).toFixed(1)]}).reverse();
  $('sdDays').replaceChildren(...rows.map(cs=>{const tr=document.createElement('tr');cs.forEach(c=>{const td=document.createElement('td');td.textContent=c;tr.append(td)});return tr}));
  $('sdSvg').setAttribute('aria-label',`Cold units 2026–27, ${m.label}, season total by day`);drawDetail()}
+// manual field readings (owner, 2026-12-05): the Irrometer tensiometers at 20 and 40 cm, read by hand (photos in poentsiometer/),
+// from manual.json (scripts/manual_build.sh, source data/manual_readings.csv); each reading carries the TDR sensor's values at the same moment ("tdr"), for later analysis
+let MD=null;
+REF.tens={band:[10,30,'good 10–30 kPa'],line:[60,'above 60 kPa: dry']};
+const mTime=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10),+s.slice(11,13),+s.slice(14,16)).getTime();
+function mGroups(){const R=(MD&&Array.isArray(MD.readings))?MD.readings.filter(r=>r&&r.kind==='tens'&&r.t):[],g=new Map();
+ R.forEach(r=>{const o=g.get(r.t)||{t:r.t,ms:mTime(r.t),d:{},tdr:null};o.d[r.depth]=r.v;if(r.tdr&&!o.tdr)o.tdr=r.tdr;g.set(r.t,o)});
+ return[...g.values()].filter(o=>!isNaN(o.ms)).sort((a,b)=>a.ms-b.ms)}
+const mFmt=ms=>new Date(ms).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const mTip=o=>`${mFmt(o.ms)} · 20 cm ${o.d[20]??'–'} kPa · 40 cm ${o.d[40]??'–'} kPa`+(o.tdr?` · TDR 30 cm ${(+o.tdr.vwc).toFixed(1)} % VWC`:'');
+function manualRow(box){const G=mGroups();if(!G.length)return;const z=G[G.length-1],row=document.createElement('div');row.className='srow';
+ const pad=document.createElement('span');pad.style.width='16px';
+ const op=document.createElement('button');op.type='button';op.className='sopen';op.setAttribute('aria-label','Open the tensiometer readings');op.onclick=openManual;
+ const nm=document.createElement('span');nm.textContent='Tensiometers 20 · 40 cm (manual)';const v=document.createElement('span');v.className='v';v.textContent=`${z.d[20]??'–'} · ${z.d[40]??'–'} kPa`;op.append(nm,v);
+ op.insertAdjacentHTML('beforeend',spark(G.map(o=>o.d[20]??null),'#7ee0a0'));
+ const mm=document.createElement('div');mm.className='mm';const a=document.createElement('span'),b=document.createElement('span');
+ a.textContent=`read ${new Date(z.ms).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`+(z.tdr?` · TDR ${(+z.tdr.vwc).toFixed(1)} %`:'')+` · ${G.length} reading${G.length>1?'s':''}`;b.className='go';b.textContent='Open readings ›';mm.append(a,b);op.append(mm);row.append(pad,op);box.append(row)}
+function openManual(){const G=mGroups();if(!G.length)return;$('sdet').hidden=false;closePanel();$('sdSeg').replaceChildren();
+ const z=G[G.length-1],P=G.filter(o=>o.d[20]!=null).map(o=>({t:o.ms,v:+o.d[20],tip:mTip(o)})),P2=G.filter(o=>o.d[40]!=null).map(o=>({t:o.ms,v:+o.d[40],tip:mTip(o)}));
+ det={l:{k:'tens',label:'Tensiometers (manual readings)',u:'kPa',d:0,col:'#7ee0a0'},h:9999,x0:G[0].ms-2*864e5,x1:Math.max(z.ms,Date.now())+864e5,gap:Infinity,daily:true,dots:true,pts:P,pts2:P2,p1lab:'20 cm',p2lab:'40 cm',p2col:'#ff9f43'};
+ $('sdTitle').textContent='Tensiometers (manual readings)';$('sdNow').textContent=`20 cm ${z.d[20]??'–'} · 40 cm ${z.d[40]??'–'} kPa`;
+ $('sdWhen').textContent=`Irrometer gauges at 20 and 40 cm, read by hand; last ${mFmt(z.ms)}. Guide: 0–10 kPa wet, 10–30 good, 30–60 usual irrigation range, above 60 dry. Each reading is stored with the TDR sensor (30 cm) at the same time, to compare them later.`;
+ const stats=$('sdStats');stats.replaceChildren();
+ [[`${z.d[20]??'–'} kPa`,'20 cm, last reading'],[`${z.d[40]??'–'} kPa`,'40 cm, last reading'],[z.tdr?`${(+z.tdr.vwc).toFixed(1)} % VWC`:'–','TDR 30 cm at the same time'],[String(G.length),`readings since ${new Date(G[0].ms).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}`]].forEach(([a,b])=>{const d=document.createElement('div'),x=document.createElement('b'),y=document.createElement('span');x.textContent=a;y.textContent=b;d.append(x,y);stats.append(d)});
+ setHead(['Date','20 cm kPa','40 cm kPa','TDR VWC 30 cm %','Soil °C','Pore EC dS/m']);
+ $('sdDays').replaceChildren(...G.slice().reverse().map(o=>{const tr=document.createElement('tr');[mFmt(o.ms),o.d[20]??'–',o.d[40]??'–',o.tdr?(+o.tdr.vwc).toFixed(1):'–',o.tdr?(+o.tdr.soil).toFixed(1):'–',o.tdr?(+o.tdr.ec).toFixed(2):'–'].forEach(c=>{const td=document.createElement('td');td.textContent=String(c);tr.append(td)});return tr}));
+ $('sdSvg').setAttribute('aria-label','Tensiometer readings at 20 and 40 cm, kPa');drawDetail()}
 const detRO=new ResizeObserver(()=>drawDetail());detRO.observe($('sdChart'));
 $('sdX').onclick=()=>{$('sdet').hidden=true};addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sdet').hidden)$('sdet').hidden=true});
 function placeSensor(){if(!sPos||sPos.guess){if(SENSOR_AT)sPos={lat:SENSOR_AT[0],lon:SENSOR_AT[1]};else{const b=root&&bounds(root);const c=b?fromL((b[0]+b[2])/2,(b[1]+b[3])/2):[TC[0],TC[1]];sPos={lat:c[0],lon:c[1],guess:true}}}
@@ -614,6 +643,7 @@ function drawSensorLabel(){const L=SD&&SD.latest,on=SL.filter(l=>l.on&&L&&L[l.k]
 $('sAt').onclick=()=>{if(!sPos)return;const t=sPos.lat.toFixed(6)+','+sPos.lon.toFixed(6);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('sAt').textContent='Copied: '+t}).catch(()=>{})};
 $('sMove').onclick=()=>{sPlace=!sPlace;$('sMove').textContent=sPlace?'Tap the map where the sensor is…':'Place the sensor on the map';$('sMove').classList.toggle('pri',sPlace);if(sPlace)closePanel()};
 fetch('data/sensor.json?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{if(!j||!Array.isArray(j.hours))throw 0;if(FRESH)return;SD=j;lastFetch=Date.now();renderSensor();placeSensor();showAge()}).catch(()=>{$('sUpd').textContent='no data';$('sMove').hidden=true});
+const getManual=()=>fetch('data/manual.json?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{if(j&&Array.isArray(j.readings)){MD=j;if(SD)renderSensor()}}).catch(()=>{});getManual();
 function pickAt(){ray.params.Line.threshold=Math.max(.3,camera.position.distanceTo(controls.target)*.006);
  const hs=ray.intersectObjects(pick.filter(o=>o.visible).concat(sG.visible?[sPost]:[]),false);
  const h=hs.find(x=>x.object.isInstancedMesh?x.object.userData.items[x.instanceId]&&eff(x.object.userData.items[x.instanceId].n):true);
@@ -694,7 +724,7 @@ function showAge(){if(!SD)return;const u=new Date(SD.updated||0);if(isNaN(u)){se
 // Refresh re-reads the site's data. New data only arrives when the Mac (or the hourly GitHub job) has updated the site,
 // so say plainly when nothing newer is there yet instead of looking as if nothing happened.
 async function refetch(){syncBtn.disabled=true;setSync('Checking for new data…');const before=SD&&SD.updated;
- try{const r=await fetch('data/sensor.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();
+ try{const r=await fetch('data/sensor.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();getManual();
   if(j&&Array.isArray(j.hours)){FRESH=true;SD=j;renderSensor();placeSensor();$('sMove').hidden=false}lastFetch=Date.now();
   if(before&&j.updated===before){const u=new Date(j.updated);setSync(`No newer data yet: last site update ${agoTxt(u)}`,'warn');setTimeout(showAge,6000)}
   else{const L=j.latest||{};setSync(`New data loaded: reading ${fmtT(L.t||'')}`,'ok');setTimeout(showAge,6000)}}

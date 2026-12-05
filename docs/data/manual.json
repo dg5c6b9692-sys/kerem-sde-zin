@@ -1,0 +1,3 @@
+{"built":"2026-12-05T16:58","sensor_ahead_min":60,"pair_min":40,"readings":[
+{"t":"2026-12-05T16:00","kind":"tens","depth":20,"v":14,"u":"kPa","photo":"poentsiometer/5-12-26 1600 20CM.jpeg","note":"dial read from the photo by Claude","tdr":{"vwc":16.80,"soil":15.71,"ec":2.412,"air":13.89,"n":8}},
+{"t":"2026-12-05T16:00","kind":"tens","depth":40,"v":45,"u":"kPa","photo":"poentsiometer/5-12-26 1600 40CM.jpeg","note":"dial read from the photo by Claude","tdr":{"vwc":16.80,"soil":15.71,"ec":2.412,"air":13.89,"n":8}}]}

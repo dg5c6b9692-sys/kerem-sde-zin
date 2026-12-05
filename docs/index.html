@@ -489,7 +489,10 @@ function renderSensor(){const box=$('sRows');box.replaceChildren();if(!SD){$('sU
   const nm=document.createElement('span');nm.textContent=l.label;const v=document.createElement('span');v.className='v';
   v.textContent=L[l.k]==null?'–':`${(+L[l.k]).toFixed(l.d)} ${l.u}`;op.append(nm,v);
   op.insertAdjacentHTML('beforeend',spark(vals,l.col));const mm=document.createElement('div');mm.className='mm';
-  const a=document.createElement('span'),b=document.createElement('span');a.textContent=ok.length?`14 days: ${Math.min(...ok).toFixed(l.d)}–${Math.max(...ok).toFixed(l.d)}`:'';b.className='go';b.textContent='Open graph ›';mm.append(a,b);op.append(mm);row.append(cb,op);box.append(row)});
+  const a=document.createElement('span'),b=document.createElement('span');a.textContent=ok.length?`14 days: ${Math.min(...ok).toFixed(l.d)}–${Math.max(...ok).toFixed(l.d)}`:'';b.className='go';b.textContent='Open graph ›';mm.append(a,b);op.append(mm);
+  if(l.k==='ec'){const e=SD.hours.slice(-336).map(ece).filter(x=>x!==null),m2=document.createElement('div');m2.className='mm';const t=document.createElement('span');
+   t.textContent=(L.ec!=null&&L.vwc>5&&L.soil!=null?`ECe at 25 °C ≈ ${(L.ec*L.vwc/THS*tf25(L.soil)).toFixed(2)} dS/m`:'ECe –')+(e.length?` · 14 days: ${Math.min(...e).toFixed(2)}–${Math.max(...e).toFixed(2)}`:'');m2.append(t);op.append(m2)}
+  row.append(cb,op);box.append(row)});
  chillRow(box);updSensor()}
 // detail graph for one sensor layer: range buttons, stats, line chart with crosshair, reference lines, day-by-day table
 const REF={vwc:{band:[22,24,'field capacity 22–24 %'],line:[16,'irrigate at 16 %'],wp:[9,'wilting point ~9 %'],sk:[20,'above 20 %: skip 1 run']},ec:{line:[4,'irrigate above 4 dS/m']}};

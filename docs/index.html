@@ -571,9 +571,9 @@ function openChill(mi){const m=CM[mi],D=chillDays();$('sdet').hidden=false;
  $('sdTitle').textContent='Cold units 2026–27: '+m.label;$('sdNow').textContent=`${cum.toFixed(m.d)} ${m.u}`;
  $('sdWhen').textContent=`${m.when} Season total from ${startTxt()} to 28 Feb 2027, from the sensor's hourly air temperature.`;
  const f=v=>`${v.toFixed(m.d)} ${m.u}`,stats=$('sdStats');stats.replaceChildren();
- if(D.length){const x24=chill24(),best=D.reduce((a,r)=>m.v(r)>m.v(a)?r:a),miss=D.reduce((s,r)=>s+(24-r[4]),0);
+ if(D.length){const x24=chill24(),best=D.reduce((a,r)=>m.v(r)>m.v(a)?r:a),all=(SD&&SD.chill&&Array.isArray(SD.chill.days))?SD.chill.days:[],sumN=k=>all.slice(-k).reduce((s,r)=>s+m.v(r),0);
   const dd=s=>new Date(s+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
-  [[x24?'+'+f(m.h24(x24)):'–','last 24 hours'],[f(m.v(best)),'best day, '+dd(best[0])],[`${D.length} days`,`counted${miss>0?`, ${miss} hours without data`:''}`]].forEach(([a,b])=>{const d=document.createElement('div'),x=document.createElement('b'),y=document.createElement('span');x.textContent=a;y.textContent=b;d.append(x,y);stats.append(d)})}
+  [[x24?'+'+f(m.h24(x24)):'–','last 24 hours'],['+'+f(sumN(7)),'last 7 days'],['+'+f(sumN(30)),'last 30 days'],[f(m.v(best)),'best day, '+dd(best[0])]].forEach(([a,b])=>{const d=document.createElement('div'),x=document.createElement('b'),y=document.createElement('span');x.textContent=a;y.textContent=b;d.append(x,y);stats.append(d)})}
  setHead(['Day',...m.cols,'That day','Season total','Air min °C','Air max °C']);let run=0;const rows=D.map(r=>{run+=m.v(r);return[new Date(r[0]+'T00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}),...m.c(r),m.v(r).toFixed(m.d),run.toFixed(m.d),(+r[5]).toFixed(1),(+r[6]).toFixed(1)]}).reverse();
  $('sdDays').replaceChildren(...rows.map(cs=>{const tr=document.createElement('tr');cs.forEach(c=>{const td=document.createElement('td');td.textContent=c;tr.append(td)});return tr}));
  $('sdSvg').setAttribute('aria-label',`Cold units 2026–27, ${m.label}, season total by day`);drawDetail()}

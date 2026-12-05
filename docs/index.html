@@ -451,7 +451,7 @@ function load(text,name){try{parseKML(text,name)}catch(e){msg(e.message);return}
  buildGround();build();if(SD)placeSensor();const st=loadState();
  if(st&&st.ch){nodes.forEach(n=>{const k=pathKey(n);if(k in st.ch)n.on=!!st.ch[k]});apply()}
  renderTree();msg('');$('fileName').textContent=name;$('card').hidden=true;marker.visible=false;
- if(st&&Array.isArray(st.t)&&Array.isArray(st.p)&&st.t.concat(st.p).every(Number.isFinite)){controls.target.fromArray(st.t);camera.position.fromArray(st.p);return}
+ // always open on the same view of the whole farm (owner, 2026-12-05); the saved camera is no longer restored, layer choices still are
  const bb=bounds(root),cc=new THREE.Vector3((bb[0]+bb[2])/2,0,-(bb[1]+bb[3])/2),ext=Math.max(bb[2]-bb[0],bb[3]-bb[1],60);
  controls.target.copy(cc);camera.position.set(cc.x,ext*1.2,cc.z+ext*.9);flyTo(root,10)}
 controls.addEventListener('end',()=>saveState());

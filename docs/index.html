@@ -466,7 +466,9 @@ cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];anim=null});
 const SL=[{k:'air',i:1,label:'Air temperature',u:'°C',d:1,on:true,col:'#ff9f43'},{k:'rh',i:2,label:'Air humidity',u:'%',d:0,on:false,col:'#9fd3ff'},
  {k:'vwc',i:3,label:'Soil moisture, 30 cm',u:'% VWC',d:1,on:true,col:'#3ad0ff'},{k:'soil',i:4,label:'Soil temperature, 30 cm',u:'°C',d:1,on:false,col:'#ffd84a'},
  {k:'ec',i:5,label:'Pore-water EC',u:'dS/m',d:2,on:false,col:'#c79bff'},
- {k:'ece',i:6,label:'ECe at 25 °C (estimated)',u:'dS/m',d:2,on:false,col:'#ffd84a'}];
+ {k:'ece',i:10,label:'ECe at 25 °C (estimated)',u:'dS/m',d:2,on:false,col:'#ffd84a'},
+ {k:'par',i:6,label:'Light (PAR)',u:'µmol/m²/s',d:0,on:false,col:'#ffe08a'},{k:'dli',i:11,label:'Daily light (DLI)',u:'mol/m²/day',d:1,on:false,col:'#ffb347'},
+ {k:'bat',i:7,label:'Station battery',u:'V',d:2,on:false,col:'#9aa7b2'}];
 // The sensor station's real spot [lat,lon], built into every app: in the northern part of row 19 (Barbera), 1/3 of the way from its north-west end (owner, 2026-12-04).
 // A spot placed on the map after this (saved with v3) overrides it on that device; spots placed before it are ignored.
 const SENSOR_AT=[30.87343575,34.80364172];
@@ -493,7 +495,7 @@ function renderSensor(){addEce();const box=$('sRows');box.replaceChildren();if(!
   const a=document.createElement('span'),b=document.createElement('span');a.textContent=ok.length?`14 days: ${Math.min(...ok).toFixed(l.d)}–${Math.max(...ok).toFixed(l.d)}`:'';b.className='go';b.textContent='Open graph ›';mm.append(a,b);op.append(mm);row.append(cb,op);box.append(row)});
  chillRow(box);updSensor()}
 // detail graph for one sensor layer: range buttons, stats, line chart with crosshair, reference lines, day-by-day table
-const REF={vwc:{band:[22,24,'field capacity 22–24 %'],line:[16,'irrigate at 16 %'],wp:[9,'wilting point ~9 %'],sk:[20,'above 20 %: skip 1 run']},ec:{line:[4,'irrigate above 4 dS/m']},ece:{line:[1.5,'grape threshold 1.5 dS/m']}};
+const REF={vwc:{band:[22,24,'field capacity 22–24 %'],line:[16,'irrigate at 16 %'],wp:[9,'wilting point ~9 %'],sk:[20,'above 20 %: skip 1 run']},ec:{line:[4,'irrigate above 4 dS/m']},ece:{line:[1.5,'grape threshold 1.5 dS/m']},bat:{line:[3.8,'low battery 3.8 V']}};
 // 30 days uses the hourly data (sensor.json keeps 720 hours); All (h 0) uses the daily means in sensor.json "days" (owner, 2026-12-04)
 const RANGES=[[24,'24 h'],[72,'3 days'],[168,'7 days'],[336,'14 days'],[720,'30 days'],[0,'All']];let det=null;
 const hDate=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10),+s.slice(11,13));
@@ -504,8 +506,13 @@ function nice(lo,hi,n){const span=hi-lo||Math.abs(hi)||1,raw=span/n,p=10**Math.f
 // lab ECe is at 25 °C, but this sensor's EC is not temperature-compensated (it rises about 2.4 %/°C with the soil's daily warming, checked 2026-12-05),
 // so ECe is brought to 25 °C with the soil temperature: f(T) = 0.4470 + 1.4034 e^(-T/26.815) (Sheets & Hendrickx 1995; 1 at 25 °C, about 2 %/°C)
 const THS=46,tf25=T=>0.4470+1.4034*Math.exp(-T/26.815),ece=r=>r[5]!=null&&r[3]!=null&&r[3]>5&&r[4]!=null?r[5]*r[3]/THS*tf25(r[4]):null;
-// derived column 6 = ECe at 25 °C for every hour and day, and latest.ece, so ECe has its own row, graph and table in Data & graphs (owner, 2026-12-05)
-function addEce(){if(!SD||SD._ece)return;(SD.hours||[]).forEach(r=>{r[6]=ece(r)});(SD.days||[]).forEach(r=>{r[6]=ece(r)});const L=SD.latest||{};L.ece=L.ec!=null&&L.vwc>5&&L.soil!=null?L.ec*L.vwc/THS*tf25(L.soil):null;SD._ece=1}
+// sensor.json columns 6 light (PAR, µmol/m²/s) and 7 battery (V), days also 8 DLI (mol/m²/day), from sensor_build.sh (2026-12-05; older files lack them).
+// Derived here: column 10 = ECe at 25 °C and column 11 = the day's DLI (on every hour of that day), plus latest.ece and latest.dli (today so far),
+// so ECe and DLI have their own rows, graphs and tables in Data & graphs (owner, 2026-12-05)
+function addEce(){if(!SD||SD._ece)return;const D=SD.days||[],dl=new Map(),fix=r=>{if(r[6]===undefined)r[6]=null;if(r[7]===undefined)r[7]=null};
+ D.forEach(r=>{fix(r);r[10]=ece(r);r[11]=r[8]!=null?+r[8]:null;dl.set(r[0],r[11])});
+ (SD.hours||[]).forEach(r=>{fix(r);r[10]=ece(r);const v=dl.get(String(r[0]).slice(0,10));r[11]=v==null?null:v});
+ const L=SD.latest||{};L.dli=D.length?D[D.length-1][11]:null;if(L.par===undefined)L.par=null;if(L.bat===undefined)L.bat=null;L.ece=L.ec!=null&&L.vwc>5&&L.soil!=null?L.ec*L.vwc/THS*tf25(L.soil):null;SD._ece=1}
 function openDetail(l){det={l,h:det&&det.l===l?det.h:168};$('sdet').hidden=false;setHead(['Day','Min','Max','Average']);
  $('sdSeg').replaceChildren(...RANGES.map(([h,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',String(h===det.h));b.onclick=()=>{det.h=h;openDetail(l)};return b}));
  const L=SD.latest||{};$('sdTitle').textContent=l.label;$('sdNow').textContent=L[l.k]==null?'–':`${(+L[l.k]).toFixed(l.d)} ${l.u}`;$('sdWhen').textContent='latest reading '+fmtT(L.t||'')+(l.k==='ec'&&L.ec!=null&&L.vwc>5&&L.soil!=null?` · ECe ≈ ${(L.ec*L.vwc/THS*tf25(L.soil)).toFixed(2)} dS/m at 25 °C (yellow dashes, estimated as pore EC × VWC ÷ ${THS} %, corrected from soil ${(+L.soil).toFixed(1)} °C)`:'');
@@ -602,7 +609,7 @@ function drawSensorLabel(){const L=SD&&SD.latest,on=SL.filter(l=>l.on&&L&&L[l.k]
  const cu=chillDays().length?['Cold units since '+startTxt(),...CM.map(m=>`${m.label}: ${chillTot(m).toFixed(m.d)} ${m.u}`)].join('\n'):'';
  if(hide||!cu)cl.hidden=true;else{if(cl.textContent!==cu){cl.textContent=cu;cl.style.whiteSpace='pre'}cl.hidden=false}
  if(hide||!on.length){sLbl.hidden=true;return}
- const t=['Field sensor · '+fmtT(L.t||''),...on.flatMap(l=>{if(l.k==='ece'&&on.some(o=>o.k==='ec'))return[];const s=[`${l.label.split(',')[0]} ${(+L[l.k]).toFixed(l.d)} ${l.u}`];if(l.k==='ec'&&L.vwc>5&&L.soil!=null)s.push(`ECe at 25 °C ≈ ${(L.ec*L.vwc/THS*tf25(L.soil)).toFixed(2)} dS/m`);return s})].join('\n');if(sLbl.textContent!==t){sLbl.textContent=t;sLbl.style.whiteSpace='pre'}
+ const t=['Field sensor · '+fmtT(L.t||''),...on.flatMap(l=>{if(l.k==='ece'&&on.some(o=>o.k==='ec'))return[];const s=[`${l.label.split(',')[0]} ${(+L[l.k]).toFixed(l.d)} ${l.u}`];if(l.k==='ec'&&L.vwc>5&&L.soil!=null)s.push(`ECe at 25 °C ≈ ${(L.ec*L.vwc/THS*tf25(L.soil)).toFixed(2)} dS/m`);return s}),L.bat!=null&&L.bat<3.8?`⚠ Station battery low: ${(+L.bat).toFixed(2)} V`:''].filter(Boolean).join('\n');if(sLbl.textContent!==t){sLbl.textContent=t;sLbl.style.whiteSpace='pre'}
  sLbl.hidden=false}
 $('sAt').onclick=()=>{if(!sPos)return;const t=sPos.lat.toFixed(6)+','+sPos.lon.toFixed(6);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('sAt').textContent='Copied: '+t}).catch(()=>{})};
 $('sMove').onclick=()=>{sPlace=!sPlace;$('sMove').textContent=sPlace?'Tap the map where the sensor is…':'Place the sensor on the map';$('sMove').classList.toggle('pri',sPlace);if(sPlace)closePanel()};

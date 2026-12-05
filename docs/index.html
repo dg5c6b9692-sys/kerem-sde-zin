@@ -116,6 +116,10 @@ header h1{font:700 18px/1 Inter,sans-serif;letter-spacing:-.01em;margin:0;white-
 .days th,.days td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 .days th:first-child,.days td:first-child{text-align:left}
 .days th{color:var(--mute);font-weight:500}
+.slbl.alert{pointer-events:auto;cursor:pointer;white-space:normal;border-left-width:5px;padding-right:30px;font-size:13px}
+.slbl.alert b{display:block}
+.slbl.alert span{display:block;font-weight:500;font-size:12px;color:#c9d3db;margin-top:3px}
+.slbl.alert .ax{position:absolute;right:3px;top:3px;width:24px;height:24px;background:none;border:0;color:#9aa7b2;font-size:17px;line-height:1;cursor:pointer}
 .slbl{position:relative;padding:8px 11px;border-radius:8px;background:rgba(10,14,18,.86);border:1px solid #3ad0ff;font:600 13px/1.3 Inter,sans-serif;white-space:nowrap;pointer-events:none}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lbl{position:absolute;left:0;top:0;transform-origin:50% 50%;font:600 12px/1.2 Inter,sans-serif;color:#fff;white-space:nowrap;text-shadow:0 0 3px #000,0 0 6px rgba(0,0,0,.8)}
@@ -192,6 +196,7 @@ header h1{font:700 18px/1 Inter,sans-serif;letter-spacing:-.01em;margin:0;white-
       </div>
       <div class="tip" id="tip" hidden></div>
       <div class="tl">
+      <div class="slbl alert" id="aLbl" role="status" title="Open the soil moisture graph" hidden><button class="ax" id="aDis" type="button" aria-label="Hide this alert until tomorrow">×</button><b id="aT"></b><span id="aX"></span></div>
       <div class="slbl" id="sLbl" hidden></div>
       <div class="slbl" id="cLbl" style="border-color:#7fd1ff" hidden></div>
       <div class="meas" id="meas" hidden><b>Measure</b><span id="mText">Click on the ground to add points.</span>
@@ -515,7 +520,7 @@ function addEce(){if(!SD||SD._ece)return;const D=SD.days||[],dl=new Map(),fix=r=
  const L=SD.latest||{};L.dli=D.length?D[D.length-1][11]:null;if(L.par===undefined)L.par=null;if(L.bat===undefined)L.bat=null;L.ece=L.ec!=null&&L.vwc>5&&L.soil!=null?L.ec*L.vwc/THS*tf25(L.soil):null;SD._ece=1}
 function openDetail(l){det={l,h:det&&det.l===l?det.h:168};$('sdet').hidden=false;setHead(['Day','Min','Max','Average']);
  $('sdSeg').replaceChildren(...RANGES.map(([h,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',String(h===det.h));b.onclick=()=>{det.h=h;openDetail(l)};return b}));
- const L=SD.latest||{};$('sdTitle').textContent=l.label;$('sdNow').textContent=L[l.k]==null?'–':`${(+L[l.k]).toFixed(l.d)} ${l.u}`;$('sdWhen').textContent='latest reading '+fmtT(L.t||'')+(l.k==='ec'&&L.ec!=null&&L.vwc>5&&L.soil!=null?` · ECe ≈ ${(L.ec*L.vwc/THS*tf25(L.soil)).toFixed(2)} dS/m at 25 °C (yellow dashes, estimated as pore EC × VWC ÷ ${THS} %, corrected from soil ${(+L.soil).toFixed(1)} °C)`:'');
+ const L=SD.latest||{};$('sdTitle').textContent=l.label;$('sdNow').textContent=L[l.k]==null?'–':`${(+L[l.k]).toFixed(l.d)} ${l.u}`;$('sdWhen').textContent='latest reading '+fmtT(L.t||'')+(l.k==='ec'&&L.ec!=null&&L.vwc>5&&L.soil!=null?` · ECe ≈ ${(L.ec*L.vwc/THS*tf25(L.soil)).toFixed(2)} dS/m at 25 °C (yellow dashes, estimated as pore EC × VWC ÷ ${THS} %, corrected from soil ${(+L.soil).toFixed(1)} °C)`:'')+(l.k==='vwc'?(a=>a?` · ${a.t}. ${a.x}`:'')(vwcAlert()):'');
  const end=hDate(SD.hours[SD.hours.length-1][0]).getTime(),from=end-(det.h-1)*3600e3;
  det.daily=det.h===0&&Array.isArray(SD.days)&&SD.days.length>1;det.gap=det.daily?2.5*864e5:0;
  det.pts=det.daily?SD.days.map(r=>({t:new Date(+r[0].slice(0,4),+r[0].slice(5,7)-1,+r[0].slice(8,10),12).getTime(),v:r[l.i]})).filter(p=>p.v!==null)
@@ -632,9 +637,32 @@ function placeSensor(){if(!sPos||sPos.guess){if(SENSOR_AT)sPos={lat:SENSOR_AT[0]
  const q=toL(sPos.lat,sPos.lon);sG.position.set(q[0],0,-q[1]);sNode.geoms=[{t:'pt',p:[sPos.lat,sPos.lon]}];updSensor()}
 function updSensor(){sG.visible=!!SD;if(!SD)return;const L=SD.latest||{},vw=SL.find(l=>l.k==='vwc');sHalo.visible=vw.on&&L.vwc!=null;if(L.vwc!=null)sHalo.material.color.copy(vwcCol(L.vwc));
  sNode.desc=SL.filter(l=>L[l.k]!=null).map(l=>`${l.label}: ${(+L[l.k]).toFixed(l.d)} ${l.u}`).join(' · ')+` · reading ${fmtT(L.t||'')}`+(sPos&&sPos.guess?' · position not set yet':'')}
+// soil-moisture alert (owner, 2026-12-05: "an alert ... according to the lines in the graph"): the latest 30 cm VWC against REF.vwc:
+// below the wilting point ~9 % red, below the 16 % trigger orange, 16-20 % only when the drying trend reaches 16 % within 5 days (yellow),
+// above 20 % skip a run (green), field capacity 22-24 % and above (blue). Dec-Feb (dormant, no runs planned) changes the advice, not the levels.
+// Shown as the first box top left; a click opens the VWC graph; x hides it for that level until the next day (localStorage vearth-alert-v1).
+const AKEY='vearth-alert-v1';let aCache=null;
+function vwcTrend(){const H=((SD&&SD.hours)||[]).filter(h=>h[3]!=null);if(H.length<30)return null;const avg=A=>A.reduce((s,h)=>s+ +h[3],0)/A.length,end=hDate(H[H.length-1][0]).getTime();
+ const now=H.filter(h=>hDate(h[0]).getTime()>end-6*3600e3),ago=H.filter(h=>{const t=hDate(h[0]).getTime();return t<=end-24*3600e3&&t>end-30*3600e3});
+ return now.length&&ago.length?avg(now)-avg(ago):null}
+function vwcAlert(){const L=SD&&SD.latest;if(!L||L.vwc==null)return null;const v=+L.vwc,r=REF.vwc,mo=new Date().getMonth(),dorm=mo===11||mo<=1,tr=vwcTrend(),f=x=>x.toFixed(1)+' %';let a=null;
+ if(v<r.wp[0])a={lvl:'wp',warn:1,col:'#ff5a4f',t:`Soil moisture ${f(v)}: at the wilting point (~9 %)`,x:'The vines can no longer take up water at 30 cm. Irrigate now.'};
+ else if(v<r.line[0])a={lvl:'irr',warn:1,col:'#e0a458',t:`Soil moisture ${f(v)}: below the 16 % trigger`,x:dorm?'Dormant season, no run planned. If it stays below 16 % until budbreak, give a deep watering.':'Irrigate: run the next irrigation, do not skip it.'};
+ else if(v<r.sk[0]){const d=tr!=null&&tr<-.05?(v-r.line[0])/-tr:null;if(d!=null&&d<=5){const n=Math.max(1,Math.round(d));a={lvl:'soon',warn:1,col:'#ffd84a',t:`Soil moisture ${f(v)}: drying toward 16 %`,x:`At the current rate it reaches the 16 % trigger in about ${n} day${n>1?'s':''}.`+(dorm?' Dormant season, no run planned.':' Keep the next run.')}}}
+ else if(v<r.band[0])a={lvl:'skip',col:'#7ee07e',t:`Soil moisture ${f(v)}: above 20 %`,x:dorm?'Wet enough. Dormant season, no run planned.':'Skip the next irrigation run.'};
+ else if(v<=r.band[1])a={lvl:'fc',col:'#3ad0ff',t:`Soil moisture ${f(v)}: at field capacity (22–24 %)`,x:dorm?'The soil is full.':'The soil is full: skip the next run.'};
+ else a={lvl:'wet',col:'#3ad0ff',t:`Soil moisture ${f(v)}: above field capacity`,x:'Very wet: skip runs. If there was no rain, check for a leak or a valve left open.'};
+ if(a){if(tr!=null)a.x+=` Trend ${tr>=0?'+':'−'}${Math.abs(tr).toFixed(1)} % a day.`;const age=(Date.now()-new Date(String(L.t).replace(/Z?$/,'')).getTime())/3600e3-1;if(age>6)a.x+=` Reading ${Math.round(age)} h old.`}
+ return a}
+function drawAlert(hide){const el=$('aLbl');if(!aCache||aCache.sd!==SD||aCache.at<Date.now()-60e3)aCache={sd:SD,at:Date.now(),a:SD?vwcAlert():null};const a=aCache.a;
+ let dis='';try{dis=localStorage.getItem(AKEY)||''}catch(e){}
+ if(hide||!a||dis===a.lvl+'|'+new Date().toDateString()){el.hidden=true;return}
+ const k=a.lvl+a.t+a.x;if(el.dataset.k!==k){el.dataset.k=k;el.style.borderColor=a.col;$('aT').textContent=(a.warn?'⚠ ':'')+a.t;$('aT').style.color=a.col;$('aX').textContent=a.x}el.hidden=false}
+$('aLbl').onclick=()=>{const l=SL.find(x=>x.k==='vwc');if(l&&SD)openDetail(l)};
+$('aDis').onclick=e=>{e.stopPropagation();const a=aCache&&aCache.a;if(a)try{localStorage.setItem(AKEY,a.lvl+'|'+new Date().toDateString())}catch(x){}$('aLbl').hidden=true};
 const sLbl=$('sLbl'),sv=new THREE.Vector3();
 // two boxes top left: the field sensor's latest values, and under it the 4 cold-unit models (owner, 2026-12-04)
-function drawSensorLabel(){const L=SD&&SD.latest,on=SL.filter(l=>l.on&&L&&L[l.k]!=null),cl=$('cLbl'),hide=!SD||($('sdet').hidden===false&&innerWidth<760);
+function drawSensorLabel(){const L=SD&&SD.latest,on=SL.filter(l=>l.on&&L&&L[l.k]!=null),cl=$('cLbl'),hide=!SD||($('sdet').hidden===false&&innerWidth<760);drawAlert(hide);
  const cu=chillDays().length?['Cold units since '+startTxt(),...CM.map(m=>`${m.label}: ${chillTot(m).toFixed(m.d)} ${m.u}`)].join('\n'):'';
  if(hide||!cu)cl.hidden=true;else{if(cl.textContent!==cu){cl.textContent=cu;cl.style.whiteSpace='pre'}cl.hidden=false}
  if(hide||!on.length){sLbl.hidden=true;return}

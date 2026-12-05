@@ -497,9 +497,10 @@ const REF={vwc:{band:[22,24,'field capacity 22–24 %'],line:[16,'irrigate at 16
 const RANGES=[[24,'24 h'],[72,'3 days'],[168,'7 days'],[336,'14 days'],[720,'30 days'],[0,'All']];let det=null;
 const hDate=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10),+s.slice(11,13));
 function nice(lo,hi,n){const span=hi-lo||Math.abs(hi)||1,raw=span/n,p=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(m=>m*p).find(m=>m>=raw);return{lo:Math.floor(lo/st)*st,hi:Math.ceil(hi/st)*st,st}}
-// ECe (saturated-paste EC, what soil labs report) estimated from pore EC: ECe = pore EC x VWC / THS,
-// THS = water content at saturation of the loess silt loam, about 45 % (owner asked for the conversion, 2026-12-05)
-const THS=45,ece=r=>r[5]!=null&&r[3]!=null&&r[3]>5?r[5]*r[3]/THS:null;
+// ECe (saturated-paste EC, what soil labs report) estimated from pore EC: ECe = pore EC x VWC / THS (the salt in the soil water is diluted into the saturated paste).
+// THS = saturation percentage, taken as 2 x field capacity (23 % VWC) = 46 %, the UC Davis assumption (Tanji, Grattan et al., Salt Management Guide:
+// "SP is twice the soil water content at FC for most soil types", so ECe = 0.5 x ECsw at field capacity). Owner, 2026-12-05.
+const THS=46,ece=r=>r[5]!=null&&r[3]!=null&&r[3]>5?r[5]*r[3]/THS:null;
 function openDetail(l){det={l,h:det&&det.l===l?det.h:168};$('sdet').hidden=false;setHead(['Day','Min','Max','Average']);
  $('sdSeg').replaceChildren(...RANGES.map(([h,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',String(h===det.h));b.onclick=()=>{det.h=h;openDetail(l)};return b}));
  const L=SD.latest||{};$('sdTitle').textContent=l.label;$('sdNow').textContent=L[l.k]==null?'–':`${(+L[l.k]).toFixed(l.d)} ${l.u}`;$('sdWhen').textContent='latest reading '+fmtT(L.t||'')+(l.k==='ec'&&L.ec!=null&&L.vwc>5?` · ECe ≈ ${(L.ec*L.vwc/THS).toFixed(2)} dS/m (yellow dashes, estimated as pore EC × VWC ÷ ${THS} %)`:'');

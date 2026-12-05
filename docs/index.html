@@ -639,7 +639,7 @@ function updSensor(){sG.visible=!!SD;if(!SD)return;const L=SD.latest||{},vw=SL.f
  sNode.desc=SL.filter(l=>L[l.k]!=null).map(l=>`${l.label}: ${(+L[l.k]).toFixed(l.d)} ${l.u}`).join(' · ')+` · reading ${fmtT(L.t||'')}`+(sPos&&sPos.guess?' · position not set yet':'')}
 // soil-moisture alert (owner, 2026-12-05: "an alert ... according to the lines in the graph"): the latest 30 cm VWC against REF.vwc:
 // below the wilting point ~9 % red, below the 16 % trigger orange, 16-20 % only when the drying trend reaches 16 % within 5 days (yellow),
-// above 20 % skip a run (green), field capacity 22-24 % and above (blue). Dec-Feb (dormant, no runs planned) changes the advice, not the levels.
+// otherwise a grey OK box (16-20 %); above 20 % skip a run (green), field capacity 22-24 % and above (blue). Dec-Feb (dormant, no runs planned) changes the advice, not the levels.
 // Shown as the first box top left; a click opens the VWC graph; x hides it for that level until the next day (localStorage vearth-alert-v1).
 const AKEY='vearth-alert-v1';let aCache=null;
 function vwcTrend(){const H=((SD&&SD.hours)||[]).filter(h=>h[3]!=null);if(H.length<30)return null;const avg=A=>A.reduce((s,h)=>s+ +h[3],0)/A.length,end=hDate(H[H.length-1][0]).getTime();
@@ -648,7 +648,7 @@ function vwcTrend(){const H=((SD&&SD.hours)||[]).filter(h=>h[3]!=null);if(H.leng
 function vwcAlert(){const L=SD&&SD.latest;if(!L||L.vwc==null)return null;const v=+L.vwc,r=REF.vwc,mo=new Date().getMonth(),dorm=mo===11||mo<=1,tr=vwcTrend(),f=x=>x.toFixed(1)+' %';let a=null;
  if(v<r.wp[0])a={lvl:'wp',warn:1,col:'#ff5a4f',t:`Soil moisture ${f(v)}: at the wilting point (~9 %)`,x:'The vines can no longer take up water at 30 cm. Irrigate now.'};
  else if(v<r.line[0])a={lvl:'irr',warn:1,col:'#e0a458',t:`Soil moisture ${f(v)}: below the 16 % trigger`,x:dorm?'Dormant season, no run planned. If it stays below 16 % until budbreak, give a deep watering.':'Irrigate: run the next irrigation, do not skip it.'};
- else if(v<r.sk[0]){const d=tr!=null&&tr<-.05?(v-r.line[0])/-tr:null;if(d!=null&&d<=5){const n=Math.max(1,Math.round(d));a={lvl:'soon',warn:1,col:'#ffd84a',t:`Soil moisture ${f(v)}: drying toward 16 %`,x:`At the current rate it reaches the 16 % trigger in about ${n} day${n>1?'s':''}.`+(dorm?' Dormant season, no run planned.':' Keep the next run.')}}}
+ else if(v<r.sk[0]){const d=tr!=null&&tr<-.05?(v-r.line[0])/-tr:null;if(d!=null&&d<=5){const n=Math.max(1,Math.round(d));a={lvl:'soon',warn:1,col:'#ffd84a',t:`Soil moisture ${f(v)}: drying toward 16 %`,x:`At the current rate it reaches the 16 % trigger in about ${n} day${n>1?'s':''}.`+(dorm?' Dormant season, no run planned.':' Keep the next run.')}else a={lvl:'ok',col:'#9aa7b2',t:`Soil moisture ${f(v)}: OK (16–20 %)`,x:dorm?'Between the lines. Dormant season, no run planned.':'Between the lines: irrigate as planned.'}}
  else if(v<r.band[0])a={lvl:'skip',col:'#7ee07e',t:`Soil moisture ${f(v)}: above 20 %`,x:dorm?'Wet enough. Dormant season, no run planned.':'Skip the next irrigation run.'};
  else if(v<=r.band[1])a={lvl:'fc',col:'#3ad0ff',t:`Soil moisture ${f(v)}: at field capacity (22–24 %)`,x:dorm?'The soil is full.':'The soil is full: skip the next run.'};
  else a={lvl:'wet',col:'#3ad0ff',t:`Soil moisture ${f(v)}: above field capacity`,x:'Very wet: skip runs. If there was no rain, check for a leak or a valve left open.'};

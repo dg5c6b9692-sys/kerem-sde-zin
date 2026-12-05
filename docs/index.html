@@ -599,7 +599,7 @@ function drawSensorLabel(){const L=SD&&SD.latest,on=SL.filter(l=>l.on&&L&&L[l.k]
  const cu=chillDays().length?['Cold units since '+startTxt(),...CM.map(m=>`${m.label}: ${chillTot(m).toFixed(m.d)} ${m.u}`)].join('\n'):'';
  if(hide||!cu)cl.hidden=true;else{if(cl.textContent!==cu){cl.textContent=cu;cl.style.whiteSpace='pre'}cl.hidden=false}
  if(hide||!on.length){sLbl.hidden=true;return}
- const t=['Field sensor · '+fmtT(L.t||''),...on.map(l=>`${l.label.split(',')[0]} ${(+L[l.k]).toFixed(l.d)} ${l.u}`)].join('\n');if(sLbl.textContent!==t){sLbl.textContent=t;sLbl.style.whiteSpace='pre'}
+ const t=['Field sensor · '+fmtT(L.t||''),...on.flatMap(l=>{const s=[`${l.label.split(',')[0]} ${(+L[l.k]).toFixed(l.d)} ${l.u}`];if(l.k==='ec'&&L.vwc>5&&L.soil!=null)s.push(`ECe at 25 °C ≈ ${(L.ec*L.vwc/THS*tf25(L.soil)).toFixed(2)} dS/m`);return s})].join('\n');if(sLbl.textContent!==t){sLbl.textContent=t;sLbl.style.whiteSpace='pre'}
  sLbl.hidden=false}
 $('sAt').onclick=()=>{if(!sPos)return;const t=sPos.lat.toFixed(6)+','+sPos.lon.toFixed(6);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('sAt').textContent='Copied: '+t}).catch(()=>{})};
 $('sMove').onclick=()=>{sPlace=!sPlace;$('sMove').textContent=sPlace?'Tap the map where the sensor is…':'Place the sensor on the map';$('sMove').classList.toggle('pri',sPlace);if(sPlace)closePanel()};

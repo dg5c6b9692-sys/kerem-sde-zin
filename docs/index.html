@@ -500,10 +500,12 @@ function nice(lo,hi,n){const span=hi-lo||Math.abs(hi)||1,raw=span/n,p=10**Math.f
 // ECe (saturated-paste EC, what soil labs report) estimated from pore EC: ECe = pore EC x VWC / THS (the salt in the soil water is diluted into the saturated paste).
 // THS = saturation percentage, taken as 2 x field capacity (23 % VWC) = 46 %, the UC Davis assumption (Tanji, Grattan et al., Salt Management Guide:
 // "SP is twice the soil water content at FC for most soil types", so ECe = 0.5 x ECsw at field capacity). Owner, 2026-12-05.
-const THS=46,ece=r=>r[5]!=null&&r[3]!=null&&r[3]>5?r[5]*r[3]/THS:null;
+// lab ECe is at 25 °C, but this sensor's EC is not temperature-compensated (it rises about 2.4 %/°C with the soil's daily warming, checked 2026-12-05),
+// so ECe is brought to 25 °C with the soil temperature: f(T) = 0.4470 + 1.4034 e^(-T/26.815) (Sheets & Hendrickx 1995; 1 at 25 °C, about 2 %/°C)
+const THS=46,tf25=T=>0.4470+1.4034*Math.exp(-T/26.815),ece=r=>r[5]!=null&&r[3]!=null&&r[3]>5&&r[4]!=null?r[5]*r[3]/THS*tf25(r[4]):null;
 function openDetail(l){det={l,h:det&&det.l===l?det.h:168};$('sdet').hidden=false;setHead(['Day','Min','Max','Average']);
  $('sdSeg').replaceChildren(...RANGES.map(([h,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',String(h===det.h));b.onclick=()=>{det.h=h;openDetail(l)};return b}));
- const L=SD.latest||{};$('sdTitle').textContent=l.label;$('sdNow').textContent=L[l.k]==null?'–':`${(+L[l.k]).toFixed(l.d)} ${l.u}`;$('sdWhen').textContent='latest reading '+fmtT(L.t||'')+(l.k==='ec'&&L.ec!=null&&L.vwc>5?` · ECe ≈ ${(L.ec*L.vwc/THS).toFixed(2)} dS/m (yellow dashes, estimated as pore EC × VWC ÷ ${THS} %)`:'');
+ const L=SD.latest||{};$('sdTitle').textContent=l.label;$('sdNow').textContent=L[l.k]==null?'–':`${(+L[l.k]).toFixed(l.d)} ${l.u}`;$('sdWhen').textContent='latest reading '+fmtT(L.t||'')+(l.k==='ec'&&L.ec!=null&&L.vwc>5&&L.soil!=null?` · ECe ≈ ${(L.ec*L.vwc/THS*tf25(L.soil)).toFixed(2)} dS/m at 25 °C (yellow dashes, estimated as pore EC × VWC ÷ ${THS} %, corrected from soil ${(+L.soil).toFixed(1)} °C)`:'');
  const end=hDate(SD.hours[SD.hours.length-1][0]).getTime(),from=end-(det.h-1)*3600e3;
  det.daily=det.h===0&&Array.isArray(SD.days)&&SD.days.length>1;det.gap=det.daily?2.5*864e5:0;
  det.pts=det.daily?SD.days.map(r=>({t:new Date(+r[0].slice(0,4),+r[0].slice(5,7)-1,+r[0].slice(8,10),12).getTime(),v:r[l.i]})).filter(p=>p.v!==null)

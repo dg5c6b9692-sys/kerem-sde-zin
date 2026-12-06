@@ -533,7 +533,41 @@ function openDetail(l){det={l,h:det&&det.l===l?det.h:168};$('sdet').hidden=false
  const byDay=new Map();P.forEach(p=>{const k=new Date(p.t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});const o=byDay.get(k)||{mn:Infinity,mx:-Infinity,s:0,n:0};o.mn=Math.min(o.mn,p.v);o.mx=Math.max(o.mx,p.v);o.s+=p.v;o.n++;byDay.set(k,o)});
  const tb=$('sdDays');tb.replaceChildren(...[...byDay].reverse().map(([k,o])=>{const tr=document.createElement('tr');[k,o.mn.toFixed(l.d),o.mx.toFixed(l.d),(o.s/o.n).toFixed(l.d)].forEach(c=>{const td=document.createElement('td');td.textContent=c;tr.append(td)});return tr}));
  $('sdSvg').setAttribute('aria-label',det.daily?`${l.label}, whole record, daily averages`:`${l.label}, last ${RANGES.find(r=>r[0]===det.h)[1]}, hourly`);drawDetail()}
-function drawDetail(){if(!det||$('sdet').hidden)return;const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=box.clientHeight,P=det.pts,l=det.l;
+// cold units graph (owner asked for a better view, 2026-12-06): top panel, the season total so far, then dashed at the last 14 days' pace to 28 Feb
+// (for Dynamic also the low-chill requirement band and when the pace reaches it); bottom panel, each day's units as bars on the same dates
+// (a day that netted below 0 is a red bar: it counted 0). Month lines; the crosshair spans both panels.
+function drawChill(){const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=box.clientHeight,m=det.chill,D=det.days,col='#7fd1ff',warm='#ff7a6b';if(!W||!H)return;
+ if(!D.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No days counted yet this season</text>`;return}
+ const M={l:46,r:16,t:16,b:26},gap=26,iw=W-M.l-M.r,ih=H-M.t-M.b-gap,h1=Math.round(ih*.64),h2=ih-h1,top2=M.t+h1+gap,dayMs=864e5,t0=det.x0,t1=det.x1,x=t=>M.l+(t-t0)/((t1-t0)||1)*iw,raw=m.raw||m.v;
+ let cum=0;const P=D.map(r=>{const v=m.v(r);cum+=v;return{t:hDate(r[0]+'T00').getTime(),v,raw:raw(r),c:cum}});
+ const last=P[P.length-1],k=Math.min(14,P.length),pace=P.slice(-k).reduce((s,p)=>s+p.v,0)/k,proj=cum+pace*Math.max(0,Math.round((t1-last.t)/dayMs)),nd=m.need;
+ const Y=nice(0,Math.max(cum,proj,nd?nd[1]:0,1)*1.04,H<260?3:4),y=v=>M.t+h1-v/Y.hi*h1;
+ const B=nice(Math.min(0,...P.map(p=>p.raw)),Math.max(1,...P.map(p=>p.raw)),2),yb=v=>top2+h2-(v-B.lo)/((B.hi-B.lo)||1)*h2,f=v=>+v.toFixed(m.d);
+ let g='';
+ for(let v=0;v<=Y.hi+Y.st/2;v+=Y.st){const yy=y(v).toFixed(1);g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${yy}" y2="${yy}" stroke="#26323c"/><text x="${M.l-8}" y="${+yy+4}" text-anchor="end">${+v.toFixed(3)}</text>`}
+ [B.hi,0,B.lo].filter((v,i,a)=>a.indexOf(v)===i).forEach(v=>{const yy=yb(v).toFixed(1);g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${yy}" y2="${yy}" stroke="${v?'#26323c':'#4a5865'}"/><text x="${M.l-8}" y="${+yy+4}" text-anchor="end">${+v.toFixed(3)}</text>`});
+ // month lines (1st of each month), month names between them
+ const ticks=[t0];for(let d=new Date(t0);d.getTime()<=t1;d.setDate(d.getDate()+1))if(d.getDate()===1&&d.getTime()>t0)ticks.push(d.getTime());if(t1-ticks[ticks.length-1]>10*dayMs)ticks.push(t1);
+ ticks.forEach((t,i)=>{const xx=x(t).toFixed(1);g+=`<line x1="${xx}" x2="${xx}" y1="${M.t}" y2="${top2+h2+4}" stroke="#2c3944" stroke-dasharray="2 4"/>`;const n=ticks[i+1]??t1;if(n-t>9*dayMs)g+=`<text x="${x((t+n)/2).toFixed(1)}" y="${H-8}" text-anchor="middle">${new Date(t+dayMs).toLocaleDateString('en-GB',{month:'short'})}</text>`});
+ if(nd)g+=`<rect x="${M.l}" y="${y(nd[1]).toFixed(1)}" width="${iw}" height="${(y(nd[0])-y(nd[1])).toFixed(1)}" fill="rgba(126,224,126,.13)"/><text x="${M.l+8}" y="${(y(nd[0])-8).toFixed(1)}" style="fill:#a8f0a8">${nd[2]}</text>`;
+ g+=`<text x="${M.l+8}" y="${M.t+12}" style="fill:#cfd8df">Season total</text><text x="${M.l+8}" y="${top2-9}" style="fill:#cfd8df">Each day${P.some(p=>p.raw<0)?`<tspan style="fill:${warm}"> · red: a warm day that netted below 0 (counts 0)</tspan>`:''}</text>`;
+ // season total so far (area + line), then the pace projection
+ let d='';P.forEach((p,i)=>{d+=(i?'L':'M')+x(p.t).toFixed(1)+' '+y(p.c).toFixed(1)});
+ g+=`<path d="${d}L${x(last.t).toFixed(1)} ${y(0).toFixed(1)}L${x(P[0].t).toFixed(1)} ${y(0).toFixed(1)}Z" fill="rgba(127,209,255,.16)"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>`;
+ if(last.t<t1){g+=`<line x1="${x(last.t).toFixed(1)}" y1="${y(cum).toFixed(1)}" x2="${x(t1).toFixed(1)}" y2="${y(proj).toFixed(1)}" stroke="${col}" stroke-opacity=".55" stroke-width="2" stroke-dasharray="6 5"/>`;
+  g+=`<text x="${W-M.r-4}" y="${(y(proj)-9).toFixed(1)}" text-anchor="end" style="fill:#bfe6ff">at this pace ≈ ${f(proj)} by ${new Date(t1).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</text>`;
+  if(nd&&cum<nd[0]&&pace>0){const tr=last.t+(nd[0]-cum)/pace*dayMs;if(tr<=t1){const xx=x(tr).toFixed(1),yy=y(nd[0]).toFixed(1);g+=`<circle cx="${xx}" cy="${yy}" r="4" fill="#7ee07e" stroke="#12191f" stroke-width="1.5"/><text x="${xx}" y="${+yy+18}" text-anchor="middle" style="fill:#a8f0a8">${nd[0]} by ~${new Date(tr).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</text>`}}}
+ g+=`<circle cx="${x(last.t).toFixed(1)}" cy="${y(cum).toFixed(1)}" r="4.5" fill="${col}" stroke="#12191f" stroke-width="2"/><text x="${(x(last.t)+9).toFixed(1)}" y="${(y(cum)-8).toFixed(1)}" style="fill:#e9eef2;font-weight:600">${f(cum)} now</text>`;
+ const bw=Math.max(2,iw/((t1-t0)/dayMs+1)*.72);P.forEach(p=>{const a=yb(Math.max(p.raw,0)),b=yb(Math.min(p.raw,0));g+=`<rect x="${(x(p.t)-bw/2).toFixed(1)}" y="${a.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,b-a).toFixed(1)}" rx="1" fill="${p.raw<0?warm:col}"/>`});
+ g+=`<line id="sdCross" y1="${M.t}" y2="${top2+h2}" stroke="#e9eef2" stroke-width="1" visibility="hidden"/><circle id="sdDot" r="4.5" fill="${col}" stroke="#12191f" stroke-width="2" visibility="hidden"/><rect x="${M.l}" y="${M.t}" width="${iw}" height="${top2+h2-M.t}" fill="transparent" id="sdHit"/>`;svg.innerHTML=g;
+ const hitR=$('sdHit'),cr=$('sdCross'),dot=$('sdDot'),tipE=$('sdTip');
+ const mv=e=>{const r=svg.getBoundingClientRect(),t=t0+(e.clientX-r.left-M.l)/iw*(t1-t0);let b=P[0];for(const p of P)if(Math.abs(p.t-t)<Math.abs(b.t-t))b=p;
+  const X=x(b.t),Yv=y(b.c);cr.setAttribute('x1',X);cr.setAttribute('x2',X);cr.setAttribute('visibility','visible');dot.setAttribute('cx',X);dot.setAttribute('cy',Yv);dot.setAttribute('visibility','visible');
+  tipE.textContent=`${new Date(b.t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · that day ${b.raw>=0?'+':''}${f(b.raw)}${b.raw<0?' (counts 0)':''} · season ${f(b.c)} ${m.u}`;tipE.hidden=false;
+  const tw=tipE.offsetWidth;tipE.style.transform=`translate(${Math.round(Math.min(Math.max(X-tw/2,0),W-tw))}px,${Math.round(Math.max(0,Yv-44))}px)`};
+ const out=()=>{cr.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden');tipE.hidden=true};
+ hitR.addEventListener('pointermove',mv);hitR.addEventListener('pointerdown',mv);hitR.addEventListener('pointerleave',out)}
+function drawDetail(){if(!det||$('sdet').hidden)return;if(det.chill)return drawChill();const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=box.clientHeight,P=det.pts,l=det.l;
  if(!W||!H)return;if(P.length<(det.dots?1:2)){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No readings in this range</text>`;return}
  const m={l:46,r:16,t:14,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b,ref=REF[l.k]||{};
  let lo=Math.min(...P.map(p=>p.v)),hi=Math.max(...P.map(p=>p.v));if(det.pts2&&det.pts2.length){lo=Math.min(lo,...det.pts2.map(p=>p.v));hi=Math.max(hi,...det.pts2.map(p=>p.v))}if(ref.band){lo=Math.min(lo,ref.band[0]);hi=Math.max(hi,ref.band[1])}if(ref.line){lo=Math.min(lo,ref.line[0]);hi=Math.max(hi,ref.line[0])}if(ref.wp)lo=Math.min(lo,ref.wp[0]);
@@ -564,10 +598,10 @@ function drawDetail(){if(!det||$('sdet').hidden)return;const svg=$('sdSvg'),box=
 // chill 2026-27, by day (sensor.json "chill", from scripts/sensor_json.sh): Utah units, chill hours 0-7.2 C, chill portions (Dynamic model)
 // owner's cold units: each hour under 7.2 °C +1, each hour above 18 °C −1, netted within the same day and never below 0 for a day
 // cold-unit models, buttons in the graph: the owner's rule first (used in the panel row and map label), then chill hours, Utah, Dynamic
-const CM=[{k:'chillH',label:'Our rule',u:'units',d:0,v:r=>Math.max(0,r[2]-(r[7]||0)),when:'Our rule: each hour under 7.2 °C +1, each hour above 18 °C −1, netted per day (a day never goes below 0).',cols:['Hours <7.2 °C','Hours >18 °C'],c:r=>[String(r[2]),String(r[7]??'–')],h24:x=>Math.max(0,x.c-x.w)},
+const CM=[{k:'chillH',label:'Our rule',u:'units',d:0,v:r=>Math.max(0,r[2]-(r[7]||0)),raw:r=>r[2]-(r[7]||0),when:'Our rule: each hour under 7.2 °C +1, each hour above 18 °C −1, netted per day (a day never goes below 0).',cols:['Hours <7.2 °C','Hours >18 °C'],c:r=>[String(r[2]),String(r[7]??'–')],h24:x=>Math.max(0,x.c-x.w)},
  {k:'chillH',label:'Chill hours',u:'hours',d:0,v:r=>+r[2],when:'Chill hours, the classic model (Weinberger 1950): every hour under 7.2 °C counts 1; warm hours are ignored.',cols:['Hours <7.2 °C'],c:r=>[String(r[2])],h24:x=>x.c},
- {k:'chillU',label:'Modified Utah',u:'units',d:0,v:r=>Math.max(0,+r[1]),when:'Modified Utah model (daily positive Utah units, Linsley-Noakes 1995, for warm winters): each hour scores as in the Utah model (Richardson 1974), +1 at 2.5–9.1 °C, +0.5 at 1.5–2.4 and 9.2–12.4 °C, 0 at 12.5–15.9 °C, −0.5 at 16–18 °C, −1 above 18 °C; a day whose sum is below 0 counts 0, so warm days cannot erase earlier chill.',cols:['Utah sum of the day'],c:r=>[(+r[1]).toFixed(1)],h24:x=>Math.max(0,x.u)},
- {k:'chillP',label:'Dynamic',u:'portions',d:1,v:r=>+r[3],when:'Dynamic model (Fishman & Erez 1987, developed in Israel for warm winters): cool hours build chill, which is fixed as a portion once enough has built; heat destroys only chill not yet fixed. Low-chill apricots and peaches need about 20–40 portions.',cols:['Chill portions'],c:r=>[(+r[3]).toFixed(2)],h24:x=>x.p}];
+ {k:'chillU',label:'Modified Utah',u:'units',d:0,v:r=>Math.max(0,+r[1]),raw:r=>+r[1],when:'Modified Utah model (daily positive Utah units, Linsley-Noakes 1995, for warm winters): each hour scores as in the Utah model (Richardson 1974), +1 at 2.5–9.1 °C, +0.5 at 1.5–2.4 and 9.2–12.4 °C, 0 at 12.5–15.9 °C, −0.5 at 16–18 °C, −1 above 18 °C; a day whose sum is below 0 counts 0, so warm days cannot erase earlier chill.',cols:['Utah sum of the day'],c:r=>[(+r[1]).toFixed(1)],h24:x=>Math.max(0,x.u)},
+ {k:'chillP',label:'Dynamic',u:'portions',d:1,v:r=>+r[3],need:[20,40,'low-chill apricots and peaches need ~20–40 portions'],when:'Dynamic model (Fishman & Erez 1987, developed in Israel for warm winters): cool hours build chill, which is fixed as a portion once enough has built; heat destroys only chill not yet fixed. Low-chill apricots and peaches need about 20–40 portions.',cols:['Chill portions'],c:r=>[(+r[3]).toFixed(2)],h24:x=>x.p}];
 REF.chillU={line:[0,'0 units']};
 function setHead(cols){const tr=document.createElement('tr');cols.forEach(c=>{const th=document.createElement('th');th.textContent=c;tr.append(th)});$('sdHead').replaceChildren(tr)}
 // cold-unit season shown and counted (owner, 2026-12-04): 30 Nov to 28 Feb
@@ -593,7 +627,7 @@ function chill24(){const H=((SD&&SD.hours)||[]).filter(h=>h&&h[1]!=null&&isFinit
 function openChill(mi){const m=CM[mi],D=chillDays();$('sdet').hidden=false;
   $('sdSeg').replaceChildren(...(CM.length<2?[]:CM).map((x,j)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-pressed',String(j===mi));b.onclick=()=>openChill(j);return b}));
  let cum=0;const pts=D.map(r=>{cum+=m.v(r);return{t:hDate(r[0]+'T00').getTime(),v:cum,day:m.v(r)}});
- det={l:{k:m.k,label:'Cold units 2026–27: '+m.label,u:m.u,d:m.d,col:'#7fd1ff'},h:9999,x0:hDate(CH[0]+'T00').getTime(),x1:hDate(CH[1]+'T00').getTime(),gap:36*3600e3,daily:true,pts};
+ det={l:{k:m.k,label:'Cold units 2026–27: '+m.label,u:m.u,d:m.d,col:'#7fd1ff'},h:9999,x0:hDate(CH[0]+'T00').getTime(),x1:hDate(CH[1]+'T00').getTime(),gap:36*3600e3,daily:true,pts,chill:m,days:D};
  $('sdTitle').textContent='Cold units 2026–27: '+m.label;$('sdNow').textContent=`${cum.toFixed(m.d)} ${m.u}`;
  $('sdWhen').textContent=`${m.when} Season total from ${startTxt()} to 28 Feb 2027, from the sensor's hourly air temperature.`;
  const f=v=>`${v.toFixed(m.d)} ${m.u}`,stats=$('sdStats');stats.replaceChildren();

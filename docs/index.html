@@ -541,7 +541,7 @@ function drawChill(){const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=b
  const M={l:46,r:16,t:16,b:26},gap=26,iw=W-M.l-M.r,ih=H-M.t-M.b-gap,h1=Math.round(ih*.64),h2=ih-h1,top2=M.t+h1+gap,dayMs=864e5,t0=det.x0,t1=det.x1,x=t=>M.l+(t-t0)/((t1-t0)||1)*iw,raw=m.raw||m.v;
  let cum=0;const P=D.map(r=>{const v=m.v(r);cum+=v;return{t:hDate(r[0]+'T00').getTime(),v,raw:raw(r),c:cum}});
  const last=P[P.length-1],k=Math.min(14,P.length),pace=P.slice(-k).reduce((s,p)=>s+p.v,0)/k,proj=cum+pace*Math.max(0,Math.round((t1-last.t)/dayMs)),nd=m.need;
- const Y=nice(0,Math.max(cum,proj,nd?nd[1]:0,1)*1.04,H<260?3:4),y=v=>M.t+h1-v/Y.hi*h1;
+ const Y=nice(0,m.u==="portions"?Math.max(cum,proj,nd?nd[1]:0,1)*1.04:Math.max(400,cum,proj),H<260?3:4),y=v=>M.t+h1-v/Y.hi*h1;
  const B=nice(Math.min(0,...P.map(p=>p.raw)),Math.max(1,...P.map(p=>p.raw)),2),yb=v=>top2+h2-(v-B.lo)/((B.hi-B.lo)||1)*h2,f=v=>+v.toFixed(m.d);
  let g='';
  for(let v=0;v<=Y.hi+Y.st/2;v+=Y.st){const yy=y(v).toFixed(1);g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${yy}" y2="${yy}" stroke="#26323c"/><text x="${M.l-8}" y="${+yy+4}" text-anchor="end">${+v.toFixed(3)}</text>`}

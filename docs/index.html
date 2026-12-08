@@ -277,7 +277,8 @@ header{background:#000;border-bottom:1px solid #f7cf7a}
  .hasdash #dash .tile,.hasdash #dash .acts>*{pointer-events:auto;background:rgba(10,10,12,.72);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);border:1px solid rgba(255,255,255,.18);box-shadow:0 6px 18px rgba(0,0,0,.35)}
  .hasdash #dash .acts .pri{background:linear-gradient(180deg,#f7cf7a,#e3a650);border-color:#fbe2a6}
  .hasdash #dash .grab{display:none}
- .hasdash #dash .meta{color:#fff;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.85)}
+ .hasdash #dash .meta{justify-content:flex-end;color:#000;text-shadow:none}
+ .hasdash #dash .meta span{color:#000;font-weight:700;font-size:12px}
  .hasdash #dash .gauge u{box-shadow:0 0 0 2px #151517}
  .hasdash .tl{max-height:calc(100% - var(--dh,0px) - 30px)}
  .hasdash .sdet{background:#0c0c0e}
@@ -856,12 +857,12 @@ const goData=cold=>{$('main').classList.add('open');$('placesBtn').setAttribute(
 // One headline from the soil moisture alert, a moisture gauge against the graph's lines, four tiles and three actions; every tile opens its graph.
 function drawDash(){const el=document.getElementById('dash');if(!el)return;
  const ir=$('irrBtn'),vr=$('varBtn'),acts='<div class="acts"><a href="'+(ir?ir.href:'#')+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#5cb8ff" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg>Irrigation</a><a href="'+(vr?vr.href:'#')+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#ff7eb6" stroke-width="2" stroke-linejoin="round"><path d="M6 2h8l5 5v15H6z M14 2v5h5 M9 13h7 M9 17h7"/></svg>Varieties</a><button type="button" data-k="all"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#f0c165" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 8-9"/><path d="M3 21h18"/></svg>Graphs</button></div>';
- if(!SD||!SD.latest||!Array.isArray(SD.hours)){el.innerHTML='<div class="grab"></div><div class="meta"><span>Field sensor</span><span>no data yet</span></div>'+acts;return}
+ if(!SD||!SD.latest||!Array.isArray(SD.hours)){el.innerHTML='<div class="grab"></div><div class="meta"><span>no data yet</span></div>'+acts;return}
  addEce();const L=SD.latest,H=SD.hours.slice(-336),col=i=>H.map(h=>h[i]==null?null:+h[i]),num=(x,d)=>x==null||!isFinite(+x)?'–':(+x).toFixed(d),pc=x=>Math.max(0,Math.min(100,x)).toFixed(1)+'%';
  const rng=(v,d)=>{const o=v.filter(x=>x!==null);return o.length?[Math.min(...o),Math.max(...o)]:null};
  const tr=vwcTrend(),low=L.bat!=null&&+L.bat<3.8?' · <b style="color:#ffb347">battery low '+num(L.bat,2)+' V</b>':'';
  let h='<div class="grab"></div>';
- h+='<div class="meta"><span>Field sensor</span><span>'+fmtT(L.t||'')+(low||' · lines show 14 days')+'</span></div>';
+ h+='<div class="meta"><span>'+fmtT(L.t||'')+(low||' · lines show 14 days')+'</span></div>';
  const v=L.vwc==null?null:+L.vwc;
  h+='<button type="button" class="tile soil" data-k="vwc"><div class="lab"><i style="background:#5cb8ff"></i>Soil moisture · 30 cm</div><div class="val">'+num(v,1)+'<small>% VWC</small>'+(tr==null?'':'<em>'+(tr>=0?'▲ ':'▼ ')+Math.abs(tr).toFixed(1)+' % a day</em>')+'</div>'+spark(col(3),'#5cb8ff')+'<div class="gauge">'+(v==null?'':'<u style="left:'+pc((v-8)/20*100)+'"></u>')+'</div><div class="gl"><span style="left:2%"><b>9</b> wilt</span><span style="left:40%;transform:translateX(-50%)"><b>16</b> irrigate</span><span style="left:60%;transform:translateX(-50%)"><b>20</b> skip</span><span style="right:0"><b>22–24</b> full</span></div></button>';
  const tile=(k,dot,lab,val,u,sv,prog,sub)=>'<button type="button" class="tile" data-k="'+k+'"><div class="lab"><i style="background:'+dot+'"></i>'+lab+'</div><div class="val">'+val+'<small>'+u+'</small></div>'+sv+'<div class="prog">'+prog+'</div><div class="sub">'+sub+'</div></button>';
@@ -880,11 +881,13 @@ function drawDash(){const el=document.getElementById('dash');if(!el)return;
 let dashShown=false;
 function dashIn(el){if(dashShown||!el.animate||getComputedStyle(el).display==='none')return;const v=$('view').getBoundingClientRect();if(!v.height)return;dashShown=true;
  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
- // all at the same moment, smoothly (owner, 2026-12-09): the line above the tiles fades in while every tile and button starts small at the centre of the field and settles into its place
- const cx=v.left+v.width/2,cy=v.top+Math.max(60,v.height-dashOver())/2,M=el.querySelector('.meta'),T=[...el.querySelectorAll('.tile,.acts>*')];
- if(M)M.animate([{opacity:0},{opacity:1}],{duration:1200,delay:200,easing:'ease-in-out',fill:'backwards'});
- T.forEach((t,i)=>{const r=t.getBoundingClientRect(),dx=cx-(r.left+r.width/2),dy=cy-(r.top+r.height/2);
-  t.animate([{transform:`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(.06)`,opacity:0},{transform:'none',opacity:1}],{duration:1200,delay:200,easing:'cubic-bezier(.45,0,.15,1)',fill:'backwards'})})}
+ // box by box, from the bottom up (owner, 2026-12-09): first the three buttons, then the two lower tiles, then the two upper tiles, then soil moisture
+ // (and the date line with it); each starts small at the centre of the field and glides into its place
+ const cx=v.left+v.width/2,cy=v.top+Math.max(60,v.height-dashOver())/2,M=el.querySelector('.meta'),A=[...el.querySelectorAll('.acts>*')],G=[...el.querySelectorAll('.grid .tile')],S1=el.querySelector('.tile.soil');
+ const steps=[A,G.slice(2),G.slice(0,2),S1?[S1]:[]],gap=280,dur=1000;
+ steps.forEach((grp,s)=>grp.forEach(t=>{const r=t.getBoundingClientRect(),dx=cx-(r.left+r.width/2),dy=cy-(r.top+r.height/2);
+  t.animate([{transform:`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(.06)`,opacity:0},{transform:'none',opacity:1}],{duration:dur,delay:200+s*gap,easing:'cubic-bezier(.45,0,.15,1)',fill:'backwards'})}));
+ if(M)M.animate([{opacity:0},{opacity:1}],{duration:dur,delay:200+3*gap,easing:'ease-in-out',fill:'backwards'})}
 // On phones the dashboard lies over the satellite picture (owner, 2026-12-09): the map fills the whole screen under it, and the camera's
 // picture is shifted (setViewOffset) so the field stays in the middle of the free part above the tiles, at the same size as before.
 function dashOver(){const d=document.getElementById('dash');if(!d||!matchMedia('(max-width:760px)').matches||getComputedStyle(d).display==='none')return 0;return d.offsetHeight}

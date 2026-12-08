@@ -792,7 +792,7 @@ renderer.setAnimationLoop(now=>{stepAnim(now);if(tour)tourStep(now);else control
 $("dataFab").onclick=()=>{main.classList.add("open");pb.setAttribute("aria-expanded","true")};$("sheetX").onclick=()=>closePanel();
 renderer.domElement.addEventListener("pointerdown",()=>{if(innerWidth<760&&main.classList.contains("open"))closePanel()});
 // Website: data/sensor.json and data/vineyard.kml are rebuilt every hour by the GitHub workflow (.github/workflows/update.yml).
-// Fetch them fresh on open, every hour while open, when the app comes back to the screen after 5 minutes, and on Refresh.
+// Fetch them fresh on open, every 30 minutes while open, when the app comes back to the screen after 5 minutes, and on Refresh.
 const sync=$('sync'),syncBtn=$('syncBtn');let lastFetch=0;
 function setSync(t,cls){sync.textContent=t;sync.title=t;sync.className='sync'+(cls?' '+cls:'')}
 const agoTxt=u=>{const min=Math.round((Date.now()-u)/60000);return min<2?'just now':min<90?min+' min ago':min<48*60?Math.round(min/60)+' h ago':Math.round(min/1440)+' days ago'};
@@ -809,8 +809,8 @@ async function refetch(){syncBtn.disabled=true;setSync('Checking for new data…
 syncBtn.hidden=false;syncBtn.textContent='Refresh';syncBtn.onclick=refetch;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastFetch>5*60e3)refetch()});
 setInterval(showAge,60000);
-// Hourly: recheck the site data every hour while the app is open (also caught up when it comes back to the screen).
-let lastTry=Date.now();setInterval(()=>{if(document.visibilityState==='visible'&&Date.now()-Math.max(lastFetch,lastTry)>=60*60e3){lastTry=Date.now();refetch()}},60e3);
+// Every 30 minutes (owner, 2026-12-08): recheck the site data while the app is open (also caught up when it comes back to the screen).
+let lastTry=Date.now();setInterval(()=>{if(document.visibilityState==='visible'&&Date.now()-Math.max(lastFetch,lastTry)>=30*60e3){lastTry=Date.now();refetch()}},60e3);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>

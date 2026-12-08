@@ -1,6 +1,6 @@
 // Kerem Sde Zin offline cache. The app shell, libraries, icons and imagery tiles are cache-first;
 // data/ (sensor.json, vineyard.kml) and the PDFs are network-first, so the newest data shows whenever there is a connection.
-const SHELL = 'kerem-shell-v4', TILES = 'kerem-tiles-v1', DATA = 'kerem-data-v1';
+const SHELL = 'kerem-shell-v5', TILES = 'kerem-tiles-v1', DATA = 'kerem-data-v1';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'vendor/three.min.js', 'vendor/OrbitControls.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
@@ -19,8 +19,8 @@ self.addEventListener('fetch', e => {
     return;
   }
   const store = p.includes('/tiles/') ? TILES : SHELL; // cache first
-  if (p.endsWith('/') || p.endsWith('index.html')) {  // the page itself: network first so updates arrive
-    e.respondWith(fetch(e.request).then(r => { if (r.ok) { const c = r.clone(); caches.open(SHELL).then(x => x.put(e.request, c)); } return r; })
+  if (p.endsWith('/') || p.endsWith('index.html')) {  // the page itself: network first, always asking the server (no 10-minute browser copy), so updates arrive
+    e.respondWith(fetch(e.request.url, {cache: 'no-cache'}).then(r => { if (r.ok) { const c = r.clone(); caches.open(SHELL).then(x => x.put(e.request, c)); } return r; })
       .catch(() => caches.match(e.request).then(m => m || caches.match('index.html'))));
     return;
   }

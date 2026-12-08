@@ -823,8 +823,12 @@ async function refetch(){syncBtn.disabled=true;setSync('Checking for new data…
   if(before&&j.updated===before){const u=new Date(j.updated);setSync(`No newer data yet: last site update ${agoTxt(u)}`,'warn');setTimeout(showAge,6000)}
   else{const L=j.latest||{};setSync(`New data loaded: reading ${fmtT(L.t||'')}`,'ok');setTimeout(showAge,6000)}}
  catch(e){setSync('No connection: showing the last saved data','warn')}finally{syncBtn.disabled=false}}
-syncBtn.hidden=false;syncBtn.textContent='Refresh';syncBtn.onclick=refetch;
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastFetch>5*60e3)refetch()});
+// New page version (owner, 2026-12-08: a change "didn't work" because Refresh only re-read the data and the phone kept its old copy of the page):
+// ask the site when the page last changed; when that is newer than the copy on screen, load the new page (once per version).
+async function checkPage(){try{const r=await fetch('./?t='+Date.now(),{method:'HEAD',cache:'no-store'});const lm=Date.parse(r.headers.get('last-modified')||''),mine=Date.parse(document.lastModified);
+ if(lm&&mine&&lm-mine>5000&&sessionStorage.getItem('kerem-page')!==String(lm)){sessionStorage.setItem('kerem-page',String(lm));setSync('New app version: loading…','ok');location.replace(location.pathname+'?v='+lm)}}catch(e){}}
+syncBtn.hidden=false;syncBtn.textContent='Refresh';syncBtn.onclick=()=>{refetch();checkPage()};checkPage();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkPage();if(Date.now()-lastFetch>5*60e3)refetch()}});
 setInterval(showAge,60000);
 // Every 30 minutes (owner, 2026-12-08): recheck the site data while the app is open (also caught up when it comes back to the screen).
 let lastTry=Date.now();setInterval(()=>{if(document.visibilityState==='visible'&&Date.now()-Math.max(lastFetch,lastTry)>=30*60e3){lastTry=Date.now();refetch()}},60e3);

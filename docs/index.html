@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Kerem Sde Zin">
-<meta name="theme-color" content="#4a0f29">
+<meta name="theme-color" content="#5e1433">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -248,6 +248,36 @@ header h1 small{font-weight:700;color:#ffd98a;-webkit-font-smoothing:antialiased
 #dash .lab,#dash .val small{color:#fff4cf}
 #dash .sub,#dash .gl,#dash .meta{color:#ecd3c8}
 #dash .val{color:#fff}
+/* BLACK STYLE (owner, 2026-12-09: "make the page black style and the top logo line clean with no fade"): black page and panels, gold accents; the banner is one flat burgundy, no gradient */
+:root{--bg:#000;--panel:#0c0c0e;--line:#2b2b30;--ink:#fff;--mute:#a9a9b0;--acc:#f0c165}
+html,body{background:#000}
+header{background:#5e1433;border-bottom:1px solid #f7cf7a}
+.btn{background:#18181b}.btn:hover{background:#242428}
+.tree summary:hover,.pm:hover,.srow:hover{background:#1c1c20}
+.ctl button{background:rgba(0,0,0,.82);border-color:rgba(247,207,122,.45)}
+.card,.meas{background:rgba(14,14,16,.97)}
+.msg div{background:rgba(0,0,0,.88)}
+.sdet{background:rgba(10,10,12,.985)}
+.sdh .x,.seg button,.stats div{background:#18181b}
+.seg button[aria-pressed=true]{color:#000}
+.ctip{background:#000}
+.slbl,.tip{background:rgba(0,0,0,.86)}
+#sLbl:active,#cLbl:active{background:#242428}
+#varBtn,#irrBtn{background:rgba(0,0,0,.86)}
+#dash{--bg:#18181b;border-top:1px solid #3a3a40!important}
+#dash .tile,#dash .acts>*{border:1px solid rgba(247,207,122,.32)}
+#dash .sub,#dash .gl,#dash .meta{color:#a9a9b0}
+#dash .lab,#dash .val small{color:#e6e6ea}
+#dash .acts .pri{border-color:#fbe2a6}
+@media(max-width:760px){
+ .sheetbar .grab{background:#4a4a50}
+ .sheetbar button{background:#18181b}
+ .hasdash #dash{background:#000}
+ .hasdash .sdet{background:#0c0c0e}
+ .hasdash .ctl{background:rgba(0,0,0,.82)}
+ .hasdash .ctl button{background:none}
+ .hasdash .ctl button.on{background:var(--sel)}
+}
 </style>
 
 </head>

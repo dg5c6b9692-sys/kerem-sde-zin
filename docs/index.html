@@ -855,7 +855,7 @@ const goData=cold=>{$('main').classList.add('open');$('placesBtn').setAttribute(
 // Dashboard (owner, 2026-12-09, the chosen design): on phones the map is the top part and the key numbers sit under it.
 // One headline from the soil moisture alert, a moisture gauge against the graph's lines, four tiles and three actions; every tile opens its graph.
 function drawDash(){const el=document.getElementById('dash');if(!el)return;
- const ir=$('irrBtn'),vr=$('varBtn'),acts='<div class="acts"><a href="'+(ir?ir.href:'#')+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#5cb8ff" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg>Irrigation</a><a href="'+(vr?vr.href:'#')+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#ff7eb6" stroke-width="2" stroke-linejoin="round"><path d="M6 2h8l5 5v15H6z M14 2v5h5 M9 13h7 M9 17h7"/></svg>Varieties</a><button type="button" class="pri" data-k="all"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#3a0b20" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 8-9"/><path d="M3 21h18"/></svg>All graphs</button></div>';
+ const ir=$('irrBtn'),vr=$('varBtn'),acts='<div class="acts"><a href="'+(ir?ir.href:'#')+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#5cb8ff" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg>Irrigation</a><a href="'+(vr?vr.href:'#')+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#ff7eb6" stroke-width="2" stroke-linejoin="round"><path d="M6 2h8l5 5v15H6z M14 2v5h5 M9 13h7 M9 17h7"/></svg>Varieties</a><button type="button" data-k="all"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#f0c165" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 8-9"/><path d="M3 21h18"/></svg>Graphs</button></div>';
  if(!SD||!SD.latest||!Array.isArray(SD.hours)){el.innerHTML='<div class="grab"></div><div class="meta"><span>Field sensor</span><span>no data yet</span></div>'+acts;return}
  addEce();const L=SD.latest,H=SD.hours.slice(-336),col=i=>H.map(h=>h[i]==null?null:+h[i]),num=(x,d)=>x==null||!isFinite(+x)?'–':(+x).toFixed(d),pc=x=>Math.max(0,Math.min(100,x)).toFixed(1)+'%';
  const rng=(v,d)=>{const o=v.filter(x=>x!==null);return o.length?[Math.min(...o),Math.max(...o)]:null};
@@ -880,11 +880,11 @@ function drawDash(){const el=document.getElementById('dash');if(!el)return;
 let dashShown=false;
 function dashIn(el){if(dashShown||!el.animate||getComputedStyle(el).display==='none')return;const v=$('view').getBoundingClientRect();if(!v.height)return;dashShown=true;
  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
- // box by box (owner, 2026-12-09): the line above the tiles fades in, then each tile and button in turn starts small at the centre of the field and settles into its place
+ // all at the same moment, smoothly (owner, 2026-12-09): the line above the tiles fades in while every tile and button starts small at the centre of the field and settles into its place
  const cx=v.left+v.width/2,cy=v.top+Math.max(60,v.height-dashOver())/2,M=el.querySelector('.meta'),T=[...el.querySelectorAll('.tile,.acts>*')];
- if(M)M.animate([{opacity:0},{opacity:1}],{duration:500,delay:150,easing:'ease-out',fill:'backwards'});
+ if(M)M.animate([{opacity:0},{opacity:1}],{duration:1200,delay:200,easing:'ease-in-out',fill:'backwards'});
  T.forEach((t,i)=>{const r=t.getBoundingClientRect(),dx=cx-(r.left+r.width/2),dy=cy-(r.top+r.height/2);
-  t.animate([{transform:`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(.06)`,opacity:0},{opacity:1,offset:.45},{transform:'none',opacity:1}],{duration:850,delay:250+i*130,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'})})}
+  t.animate([{transform:`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(.06)`,opacity:0},{transform:'none',opacity:1}],{duration:1200,delay:200,easing:'cubic-bezier(.45,0,.15,1)',fill:'backwards'})})}
 // On phones the dashboard lies over the satellite picture (owner, 2026-12-09): the map fills the whole screen under it, and the camera's
 // picture is shifted (setViewOffset) so the field stays in the middle of the free part above the tiles, at the same size as before.
 function dashOver(){const d=document.getElementById('dash');if(!d||!matchMedia('(max-width:760px)').matches||getComputedStyle(d).display==='none')return 0;return d.offsetHeight}

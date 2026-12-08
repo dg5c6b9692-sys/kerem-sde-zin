@@ -152,9 +152,10 @@ header h1{font:700 18px/1 Inter,sans-serif;letter-spacing:-.01em;margin:0;white-
  .search{top:51px}
  #dataFab{display:inline-flex;position:absolute;left:50%;bottom:calc(30px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:4;min-height:48px;padding:0 22px;border-radius:99px;border:0;background:var(--acc);color:#06121c;font:700 16px Inter,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.4);align-items:center;gap:8px;cursor:pointer}
  .main.open #dataFab{display:none}
- #varBtn{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+ #varBtn{bottom:calc(14px + env(safe-area-inset-bottom,0px))}
  .main.open #varBtn{display:none}
- #irrBtn{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+ #irrBtn{bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+ #irrBtn,#varBtn,#dataFab{bottom:calc(14px + env(safe-area-inset-bottom,0px));width:calc((100% - 40px)/3);min-height:46px;padding:0 4px;justify-content:center;align-items:center;font-size:14px;white-space:nowrap}
  .main.open #irrBtn{display:none}
  #pos{display:none}
  .sdet{inset:0;border-radius:0;max-width:none;border:0;z-index:9;padding-top:env(safe-area-inset-top,0px)}

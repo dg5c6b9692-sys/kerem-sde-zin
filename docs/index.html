@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Kerem Sde Zin">
-<meta name="theme-color" content="#18212a">
+<meta name="theme-color" content="#4a0f29">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -164,6 +164,69 @@ header h1{font:700 18px/1 Inter,sans-serif;letter-spacing:-.01em;margin:0;white-
  .tl{max-height:calc(100% - 120px)}
 }
 @media(prefers-reduced-motion:reduce){.panel,.tree summary::before{transition:none}}
+/* THEME (owner, 2026-12-09: the chosen design): the icon's burgundy for the whole page, a title banner with the K mark, and on phones a dashboard under the map */
+:root{--bg:#43102a;--panel:#5e1433;--line:#7d3350;--ink:#fff4cf;--mute:#d9b9ae;--acc:#f0c165}
+header{background:linear-gradient(180deg,#4a0f29,#5e1433);border-bottom:1px solid rgba(247,207,122,.55)}
+.brand{display:flex;align-items:center;gap:10px;flex:none}
+.brand svg{display:block;width:38px;height:38px;border-radius:10px;box-shadow:0 0 0 1px rgba(247,207,122,.7)}
+header h1{font:400 23px/1 Georgia,"Times New Roman",serif;letter-spacing:.01em;color:#fff4cf}
+header h1 small{display:block;font:600 9px/1 Inter,system-ui,sans-serif;letter-spacing:.24em;color:#f7cf7a;margin-bottom:4px}
+.btn{background:#43102a}.btn:hover{background:#51152f}
+.btn.pri{background:linear-gradient(180deg,#f7cf7a,#e3a650);border-color:#fbe2a6;color:#3a0b20}
+.tree summary:hover,.pm:hover,.srow:hover{background:#6c1b3d}
+.ctl button{background:rgba(58,11,32,.88);border-color:rgba(247,207,122,.4)}
+.card,.meas{background:rgba(67,16,42,.96)}
+.msg div{background:rgba(58,11,32,.92)}
+.sdet{background:rgba(74,15,41,.985)}
+.sdh .x,.seg button{background:#43102a}
+.seg button[aria-pressed=true]{color:#3a0b20}
+.stats div{background:#43102a}
+.ctip{background:#2a0717}
+.slbl,.tip{background:rgba(58,11,32,.9)}
+#sLbl:active,#cLbl:active{background:#6c1b3d}
+#varBtn,#irrBtn{background:rgba(58,11,32,.9);border-color:rgba(247,207,122,.4)}
+#dash{display:none}
+@media(max-width:760px){
+ header{gap:10px;padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:8px}
+ .sync{margin-left:auto;text-align:right;white-space:normal;font-size:12px;line-height:1.25;max-width:132px}
+ #syncBtn{flex:none;width:38px;min-height:38px;padding:0;border-radius:50%;font-size:0;border-color:rgba(247,207,122,.6);background:rgba(255,244,207,.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff4cf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.6-5.9'/%3E%3Cpath d='M20 4v5h-5'/%3E%3C/svg%3E") center/17px no-repeat}
+ .sheetbar .grab{background:#8a4560}
+ .sheetbar button{background:#43102a}
+ .hasdash .main{grid-template-rows:minmax(150px,1fr) auto}
+ .hasdash #dash{display:block;position:relative;z-index:3;background:var(--panel);border-radius:22px 22px 0 0;margin-top:-20px;border-top:1px solid rgba(247,207,122,.3);box-shadow:0 -10px 30px rgba(0,0,0,.5);padding:8px 14px calc(10px + env(safe-area-inset-bottom,0px));max-height:66vh;overflow-y:auto}
+ .hasdash #irrBtn,.hasdash #varBtn,.hasdash #dataFab,.hasdash #aLbl,.hasdash #sLbl,.hasdash #cLbl{display:none!important}
+ .hasdash .sdet{position:fixed}
+ .hasdash .tl{max-height:calc(100% - 40px)}
+}
+#dash button{font:inherit;color:inherit}
+#dash .grab{width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin:0 auto 8px}
+#dash .st{display:flex;gap:11px;align-items:center;width:100%;text-align:left;padding:9px 12px;border-radius:16px;border:1px solid;background:rgba(255,255,255,.06);cursor:pointer}
+#dash .st i{flex:none;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 21px/1 Inter,system-ui,sans-serif;font-style:normal;color:#3a0b20}
+#dash .st b{display:block;font:700 18px/22px Inter,system-ui,sans-serif;letter-spacing:-.2px}
+#dash .st span{display:block;font-size:12px;line-height:16px;color:#ead9c4}
+#dash .meta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:7px 2px 5px;font-size:10.5px;letter-spacing:.7px;text-transform:uppercase;color:var(--mute);font-weight:600;white-space:nowrap}
+#dash .meta span:last-child{letter-spacing:0;text-transform:none;font-weight:500;font-size:11px}
+#dash .tile{display:block;width:100%;text-align:left;background:var(--bg);border:1px solid rgba(247,207,122,.2);border-radius:14px;padding:8px 11px;position:relative;cursor:pointer;font-variant-numeric:tabular-nums}
+#dash .grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}
+#dash .lab{display:flex;align-items:center;gap:6px;font-size:12px;color:#ead9c4;white-space:nowrap;overflow:hidden}
+#dash .lab i{width:7px;height:7px;border-radius:50%;flex:none}
+#dash .val{font:700 24px/1.2 Inter,system-ui,sans-serif;white-space:nowrap}
+#dash .val small{font:500 12px Inter,system-ui,sans-serif;color:#ead9c4;margin-left:4px}
+#dash .val em{font:600 12px Inter,system-ui,sans-serif;font-style:normal;color:#ffb347;margin-left:8px}
+#dash .tile>svg{position:absolute;right:11px;top:27px;width:62px;height:26px}
+#dash .soil>svg{width:94px;height:34px;top:10px}
+#dash .prog{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.11);margin:6px 0 4px}
+#dash .prog b{position:absolute;top:0;height:6px;border-radius:3px}
+#dash .prog u{position:absolute;top:-3px;width:2px;height:12px;margin-left:-1px;border-radius:1px;background:#ffb347}
+#dash .sub{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dash .gauge{position:relative;height:7px;border-radius:4px;margin:9px 0 5px;background:linear-gradient(90deg,#ff5a5a 0%,#ff5a5a 5%,#ffa62b 5%,#ffa62b 40%,#7c8a95 40%,#7c8a95 60%,#6fdc8c 60%,#6fdc8c 70%,#5cb8ff 70%,#5cb8ff 80%,#2f6fb8 80%)}
+#dash .gauge u{position:absolute;top:-4px;width:4px;height:15px;margin-left:-2px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px var(--bg)}
+#dash .gl{position:relative;height:13px;font-size:10px;color:var(--mute)}
+#dash .gl span{position:absolute;top:0;white-space:nowrap}
+#dash .gl b{color:var(--ink)}
+#dash .acts{display:flex;gap:7px;margin-top:8px}
+#dash .acts>*{flex:1;height:44px;border-radius:13px;background:var(--bg);border:1px solid rgba(247,207,122,.3);display:flex;align-items:center;justify-content:center;gap:6px;font:600 13.5px Inter,system-ui,sans-serif;color:var(--ink);text-decoration:none;cursor:pointer;white-space:nowrap}
+#dash .acts .pri{background:linear-gradient(180deg,#f7cf7a,#e3a650);border-color:#fbe2a6;color:#3a0b20}
 </style>
 
 </head>
@@ -171,7 +234,7 @@ header h1{font:700 18px/1 Inter,sans-serif;letter-spacing:-.01em;margin:0;white-
 <div class="app">
   <header>
     <button class="btn" id="placesBtn" type="button" aria-expanded="false">Places</button>
-    <h1>Kerem Sde Zin</h1>
+    <div class="brand"><svg viewBox="0 0 38 38" aria-hidden="true"><defs><linearGradient id="kSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7cf7a"/><stop offset="1" stop-color="#ee8a4e"/></linearGradient></defs><rect width="38" height="38" fill="url(#kSky)"/><circle cx="19" cy="17" r="11" fill="#fff4cf"/><path d="M0 27 Q11 21 22 25 T38 23 V38 H0Z" fill="#b9673a"/><path d="M0 31 Q14 26 38 29 V38 H0Z" fill="#234a30"/><path d="M2 34 Q16 29.5 36 32.5M6 37 Q18 33 34 36" stroke="#7ccf80" stroke-width="1" fill="none"/><text x="19" y="25" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="22" font-weight="700" fill="#5e1433">K</text></svg><h1><small>KEREM</small>Sde Zin</h1></div>
     <span class="file" id="fileName">Loading Vineyard map.kml…</span>
     <span class="sync" id="sync">Loading…</span>
     <button class="btn" id="syncBtn" type="button" hidden>Refresh</button>
@@ -515,7 +578,7 @@ function renderSensor(){addEce();const box=$('sRows');box.replaceChildren();if(!
   v.textContent=L[l.k]==null?'–':`${(+L[l.k]).toFixed(l.d)} ${l.u}`;op.append(nm,v);
   op.insertAdjacentHTML('beforeend',spark(vals,l.col));const mm=document.createElement('div');mm.className='mm';
   const a=document.createElement('span'),b=document.createElement('span');a.textContent=ok.length?`14 days: ${Math.min(...ok).toFixed(l.d)}–${Math.max(...ok).toFixed(l.d)}`:'';b.className='go';b.textContent='Open graph ›';mm.append(a,b);op.append(mm);row.append(cb,op);box.append(row)});
- chillRow(box);manualRow(box);updSensor()}
+ chillRow(box);manualRow(box);updSensor();drawDash()}
 // detail graph for one sensor layer: range buttons, stats, line chart with crosshair, reference lines, day-by-day table
 const REF={vwc:{band:[22,24,'field capacity 22–24 %'],line:[16,'irrigate at 16 %'],wp:[9,'wilting point ~9 %'],sk:[20,'above 20 %: skip 1 run']},ec:{line:[4,'irrigate above 4 dS/m']},ece:{line:[1.5,'grape threshold 1.5 dS/m']},bat:{line:[3.8,'low battery 3.8 V']}};
 // 30 days uses the hourly data (sensor.json keeps 720 hours); All (h 0) uses the daily means in sensor.json "days" (owner, 2026-12-04)
@@ -731,6 +794,32 @@ $('aLbl').onclick=()=>{const l=SL.find(x=>x.k==='vwc');if(l&&SD)openDetail(l)};
 // the two data boxes are buttons too (owner, 2026-12-08): they open Data & graphs (the bottom sheet on phones), at the sensor rows or at the Cold units row
 const goData=cold=>{$('main').classList.add('open');$('placesBtn').setAttribute('aria-expanded','true');setTimeout(()=>{const p=document.querySelector('.panel'),t=cold&&document.querySelector('button.sopen[aria-label*=cold]');if(t)t.scrollIntoView({block:'center'});else if(p)p.scrollTop=0},80)};
 [['sLbl',false],['cLbl',true]].forEach(([id,cold])=>{const b=$(id);b.setAttribute('role','button');b.tabIndex=0;b.title='Open data and graphs';b.onclick=()=>goData(cold);b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();goData(cold)}}});
+// Dashboard (owner, 2026-12-09, the chosen design): on phones the map is the top part and the key numbers sit under it.
+// One headline from the soil moisture alert, a moisture gauge against the graph's lines, four tiles and three actions; every tile opens its graph.
+function drawDash(){const el=document.getElementById('dash');if(!el)return;
+ const ir=$('irrBtn'),vr=$('varBtn'),acts='<div class="acts"><a href="'+(ir?ir.href:'#')+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#5cb8ff" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg>Irrigation</a><a href="'+(vr?vr.href:'#')+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#ff7eb6" stroke-width="2" stroke-linejoin="round"><path d="M6 2h8l5 5v15H6z M14 2v5h5 M9 13h7 M9 17h7"/></svg>Varieties</a><button type="button" class="pri" data-k="all"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#3a0b20" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 8-9"/><path d="M3 21h18"/></svg>All graphs</button></div>';
+ if(!SD||!SD.latest||!Array.isArray(SD.hours)){el.innerHTML='<div class="grab"></div><div class="meta"><span>Field sensor</span><span>no data yet</span></div>'+acts;return}
+ addEce();const L=SD.latest,H=SD.hours.slice(-336),col=i=>H.map(h=>h[i]==null?null:+h[i]),num=(x,d)=>x==null||!isFinite(+x)?'–':(+x).toFixed(d),pc=x=>Math.max(0,Math.min(100,x)).toFixed(1)+'%';
+ const rng=(v,d)=>{const o=v.filter(x=>x!==null);return o.length?[Math.min(...o),Math.max(...o)]:null};
+ const a=vwcAlert(),tr=vwcTrend(),HEAD={wp:'Irrigate now',irr:'Soil is dry: below 16 %',soon:'Drying toward 16 %',ok:'Soil moisture is OK',skip:'Soil is wet enough',fc:'Soil is full',wet:'Very wet: check for leaks'};
+ let h='<div class="grab"></div>';
+ if(a){const low=L.bat!=null&&+L.bat<3.8?' Station battery low ('+num(L.bat,2)+' V).':'';h+='<button type="button" class="st" data-k="vwc" style="border-color:'+a.col+'88"><i style="background:'+a.col+'">'+(a.warn?'!':'✓')+'</i><div><b style="color:'+a.col+'">'+(HEAD[a.lvl]||'Soil moisture')+'</b><span>'+a.x+low+'</span></div></button>'}
+ h+='<div class="meta"><span>Field sensor</span><span>'+fmtT(L.t||'')+' · lines show 14 days</span></div>';
+ const v=L.vwc==null?null:+L.vwc;
+ h+='<button type="button" class="tile soil" data-k="vwc"><div class="lab"><i style="background:#5cb8ff"></i>Soil moisture · 30 cm</div><div class="val">'+num(v,1)+'<small>% VWC</small>'+(tr==null?'':'<em>'+(tr>=0?'▲ ':'▼ ')+Math.abs(tr).toFixed(1)+' % a day</em>')+'</div>'+spark(col(3),'#5cb8ff')+'<div class="gauge">'+(v==null?'':'<u style="left:'+pc((v-8)/20*100)+'"></u>')+'</div><div class="gl"><span style="left:2%"><b>9</b> wilt</span><span style="left:40%;transform:translateX(-50%)"><b>16</b> irrigate</span><span style="left:60%;transform:translateX(-50%)"><b>20</b> skip</span><span style="right:0"><b>22–24</b> full</span></div></button>';
+ const tile=(k,dot,lab,val,u,sv,prog,sub)=>'<button type="button" class="tile" data-k="'+k+'"><div class="lab"><i style="background:'+dot+'"></i>'+lab+'</div><div class="val">'+val+'<small>'+u+'</small></div>'+sv+'<div class="prog">'+prog+'</div><div class="sub">'+sub+'</div></button>';
+ const range=(i,val,c,d,u)=>{const r=rng(col(i),d);return r?['<b style="left:0;width:100%;background:'+c+'33"></b>'+(val==null?'':'<u style="left:'+pc((val-r[0])/((r[1]-r[0])||1)*100)+';background:'+c+'"></u>'),'14 days: '+r[0].toFixed(d)+'–'+r[1].toFixed(d)+' '+u]:['','']};
+ const ra=range(1,L.air==null?null:+L.air,'#ffa62b',1,'°C'),rs=range(4,L.soil==null?null:+L.soil,'#ffc857',1,'°C');
+ const D=chillDays(),m=CM[2],tot=D.reduce((s,r)=>s+m.v(r),0),last=D.slice(-8),mx=Math.max(1,...last.map(r=>Math.abs(m.raw(r))));
+ const bars='<svg viewBox="0 0 50 26" aria-hidden="true">'+last.map((r,i)=>{const x=m.raw(r),hh=Math.max(2,Math.abs(x)/mx*24);return '<rect x="'+(i*6+(8-last.length)*6)+'" y="'+(26-hh).toFixed(1)+'" width="4" height="'+hh.toFixed(1)+'" rx="1" fill="'+(x<0?'#ff5a5a':'#9fd4ff')+'"/>'}).join('')+'</svg>';
+ const ec=L.ec==null?null:+L.ec;let ece=null;for(let i=SD.hours.length-1;i>=0&&ece==null;i--)if(SD.hours[i][10]!=null)ece=+SD.hours[i][10];
+ h+='<div class="grid">'+tile('air','#ffa62b','Air temperature',num(L.air,1),'°C',spark(col(1),'#ffa62b'),ra[0],ra[1])
+  +tile('cold','#9fd4ff','Cold units · Positive Utah',tot.toFixed(0),'units',bars,'<b style="left:56.7%;width:42%;background:rgba(111,220,140,.3)"></b><b style="left:0;width:'+pc(tot/800*100)+';background:#9fd4ff"></b>','Past winters ended 454–790')
+  +tile('ec','#c39bff','Pore-water EC',num(ec,2),'dS/m',spark(col(5),'#c39bff'),'<b style="left:0;width:'+pc((ec||0)/5*100)+';background:#c39bff"></b><u style="left:80%"></u>','Irrigate above 4'+(ece==null?'':' · ECe ≈ '+ece.toFixed(2)))
+  +tile('soil','#ffc857','Soil temperature · 30 cm',num(L.soil,1),'°C',spark(col(4),'#ffc857'),rs[0],rs[1])+'</div>'+acts;
+ el.innerHTML=h}
+if($('dataFab')){const d=document.createElement('section');d.id='dash';d.setAttribute('aria-label','Farm dashboard');$('main').append(d);document.body.classList.add('hasdash');
+ d.onclick=e=>{const t=e.target.closest('[data-k]');if(!t)return;const k=t.dataset.k;if(k==='all')goData(false);else if(k==='cold'){if(SD)openChill(2)}else{const l=SL.find(x=>x.k===k);if(l&&SD)openDetail(l)}};drawDash()}
 $('aDis').onclick=e=>{e.stopPropagation();const a=aCache&&aCache.a;if(a)try{localStorage.setItem(AKEY,a.lvl+'|'+new Date().toDateString())}catch(x){}$('aLbl').hidden=true};
 const sLbl=$('sLbl'),sv=new THREE.Vector3();
 // two boxes top left: the field sensor's latest values, and under it the 4 cold-unit models (owner, 2026-12-04)

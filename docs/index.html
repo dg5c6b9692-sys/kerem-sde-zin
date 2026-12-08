@@ -236,6 +236,18 @@ header h1 small{display:block;font:600 9px/1 Inter,system-ui,sans-serif;letter-s
 #dash .acts{display:flex;gap:7px;margin-top:8px}
 #dash .acts>*{flex:1;height:44px;border-radius:13px;background:var(--bg);border:1px solid rgba(247,207,122,.3);display:flex;align-items:center;justify-content:center;gap:6px;font:600 13.5px Inter,system-ui,sans-serif;color:var(--ink);text-decoration:none;cursor:pointer;white-space:nowrap}
 #dash .acts .pri{background:linear-gradient(180deg,#f7cf7a,#e3a650);border-color:#fbe2a6;color:#3a0b20}
+/* sharper (owner, 2026-12-09): no dark strip under the page on the iPhone, lighter tiles with clearer edges, a crisp bold title */
+html,body{background:#5e1433}
+@supports(height:100dvh){.app{height:100dvh}}
+header{box-shadow:none}
+header h1{font:700 24px/1 ui-serif,"New York",Georgia,"Times New Roman",serif;letter-spacing:0;color:#fff;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+header h1 small{font-weight:700;color:#ffd98a;-webkit-font-smoothing:antialiased}
+.brand svg{box-shadow:0 0 0 1.5px #f7cf7a}
+#dash{--bg:#6b1a3e;box-shadow:none!important;border-top:1.5px solid #f7cf7a!important}
+#dash .tile,#dash .acts>*{border:1px solid rgba(247,207,122,.5)}
+#dash .lab,#dash .val small{color:#fff4cf}
+#dash .sub,#dash .gl,#dash .meta{color:#ecd3c8}
+#dash .val{color:#fff}
 </style>
 
 </head>

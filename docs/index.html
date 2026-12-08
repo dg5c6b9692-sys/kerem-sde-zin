@@ -272,7 +272,14 @@ header{background:#000;border-bottom:1px solid #f7cf7a}
 @media(max-width:760px){
  .sheetbar .grab{background:#4a4a50}
  .sheetbar button{background:#18181b}
- .hasdash #dash{background:#000}
+ .hasdash .main{grid-template-rows:minmax(0,1fr)}
+ .hasdash #dash{position:absolute;left:0;right:0;bottom:0;margin:0;background:none!important;border:0!important;box-shadow:none!important;max-height:none;overflow:visible;pointer-events:none;padding:0 12px calc(10px + env(safe-area-inset-bottom,0px))}
+ .hasdash #dash .tile,.hasdash #dash .acts>*{pointer-events:auto;background:rgba(10,10,12,.72);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);border:1px solid rgba(255,255,255,.18);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+ .hasdash #dash .acts .pri{background:linear-gradient(180deg,#f7cf7a,#e3a650);border-color:#fbe2a6}
+ .hasdash #dash .grab{display:none}
+ .hasdash #dash .meta{color:#fff;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.85)}
+ .hasdash #dash .gauge u{box-shadow:0 0 0 2px #151517}
+ .hasdash .tl{max-height:calc(100% - var(--dh,0px) - 30px)}
  .hasdash .sdet{background:#0c0c0e}
  .hasdash .ctl{background:rgba(0,0,0,.82)}
  .hasdash .ctl button{background:none}
@@ -370,7 +377,7 @@ const controls=new THREE.OrbitControls(camera,renderer.domElement);
 controls.mouseButtons={LEFT:THREE.MOUSE.PAN,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
 controls.touches={ONE:THREE.TOUCH.PAN,TWO:THREE.TOUCH.DOLLY_ROTATE};
 controls.screenSpacePanning=false;controls.maxPolarAngle=Math.PI*.47;controls.minDistance=4;controls.maxDistance=18000;controls.enableDamping=true;controls.dampingFactor=.12;
-const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()});ro.observe(view);
+const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h);const dh=dashOver();$('main').style.setProperty('--dh',dh+'px');if(dh&&h-dh>60){camera.aspect=w/(h-dh);camera.setViewOffset(w,h-dh,0,0,w,h)}else{if(camera.view)camera.clearViewOffset();camera.aspect=w/h;camera.updateProjectionMatrix()}});ro.observe(view);
 
 // ground (2026-12-04, owner asked for real relief): the satellite rings are draped on Copernicus DEM GLO-30 (30 m),
 // and beyond them a shaded sand terrain from the same DEM at about 155 m runs out to about 25 km (tiles/dem.json, scripts/dem_fetch.sh).
@@ -520,7 +527,7 @@ const dummy=new THREE.Object3D();
 // Points (trees, vines, markers) keep about the size of the label text on screen (about 5 px across at the default Point size),
 // and never get smaller than their real size (ptScale) when you zoom in close. ptS is the current width scale.
 let ptS=1.5;
-function ptFit(){const d=camera.position.distanceTo(controls.target),h=view.clientHeight||1,px=5*ptScale/1.5;
+function ptFit(){const d=camera.position.distanceTo(controls.target),h=viewFovH()||1,px=5*ptScale/1.5;
  return Math.max(ptScale,(px/2)*2*d*Math.tan(camera.fov*Math.PI/360)/h/.3)}
 const eff=n=>{for(let p=n;p;p=p.parent)if(!p.on)return false;return true};
 function apply(){const dirty=new Set();
@@ -873,15 +880,16 @@ function drawDash(){const el=document.getElementById('dash');if(!el)return;
 let dashShown=false;
 function dashIn(el){if(dashShown||!el.animate||getComputedStyle(el).display==='none')return;const v=$('view').getBoundingClientRect();if(!v.height)return;dashShown=true;
  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
- // all together (owner, 2026-12-09): the black panel itself, the line above the tiles, the five tiles and the three buttons
- const cx=v.left+v.width/2,cy=v.top+v.height/2,bk=document.createElement('div'),cs=getComputedStyle(el);
- bk.style.cssText='position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:22px 22px 0 0;background:'+cs.backgroundColor+';border-top:'+cs.borderTopWidth+' solid '+cs.borderTopColor;
- el.prepend(bk);el.style.setProperty('background','transparent','important');el.style.setProperty('border-top-color','transparent','important');const ov=el.style.overflow;el.style.overflow='visible';
- const T=[bk,...el.querySelectorAll('.grab,.meta,.tile,.acts>*')];let left=T.length;
- let fin=false;const tidy=()=>{if(fin)return;fin=true;bk.remove();el.style.removeProperty('background');el.style.removeProperty('border-top-color');el.style.overflow=ov},end=()=>{if(--left<=0)tidy()};setTimeout(tidy,2100);
- T.forEach(t=>{const r=t.getBoundingClientRect(),dx=cx-(r.left+r.width/2),dy=cy-(r.top+r.height/2);
-  const an=t.animate([{transform:`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(.08)`,opacity:0},{transform:'none',opacity:1}],{duration:1400,delay:250,easing:'cubic-bezier(.33,0,.2,1)',fill:'backwards'});an.onfinish=end;an.oncancel=end})}
-if($('dataFab')){const d=document.createElement('section');d.id='dash';d.setAttribute('aria-label','Farm dashboard');$('main').append(d);document.body.classList.add('hasdash');
+ // box by box (owner, 2026-12-09): the line above the tiles fades in, then each tile and button in turn starts small at the centre of the field and settles into its place
+ const cx=v.left+v.width/2,cy=v.top+Math.max(60,v.height-dashOver())/2,M=el.querySelector('.meta'),T=[...el.querySelectorAll('.tile,.acts>*')];
+ if(M)M.animate([{opacity:0},{opacity:1}],{duration:500,delay:150,easing:'ease-out',fill:'backwards'});
+ T.forEach((t,i)=>{const r=t.getBoundingClientRect(),dx=cx-(r.left+r.width/2),dy=cy-(r.top+r.height/2);
+  t.animate([{transform:`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(.06)`,opacity:0},{opacity:1,offset:.45},{transform:'none',opacity:1}],{duration:850,delay:250+i*130,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'})})}
+// On phones the dashboard lies over the satellite picture (owner, 2026-12-09): the map fills the whole screen under it, and the camera's
+// picture is shifted (setViewOffset) so the field stays in the middle of the free part above the tiles, at the same size as before.
+function dashOver(){const d=document.getElementById('dash');if(!d||!matchMedia('(max-width:760px)').matches||getComputedStyle(d).display==='none')return 0;return d.offsetHeight}
+function viewFovH(){return camera.view&&camera.view.enabled?camera.view.fullHeight:view.clientHeight}
+if($('dataFab')){const d=document.createElement('section');d.id='dash';d.setAttribute('aria-label','Farm dashboard');$('main').append(d);document.body.classList.add('hasdash');ro.observe(d);
  {const sy=$('sync'),up=()=>{sy.dataset.s=sy.textContent.replace(/^(site )?data updated /i,'').replace(/^updated /i,'').replace(/ \(updates.*$/,'')};new MutationObserver(up).observe(sy,{childList:true,characterData:true,subtree:true});up()}
  d.onclick=e=>{const t=e.target.closest('[data-k]');if(!t)return;const k=t.dataset.k;if(k==='all')goData(false);else if(k==='cold'){if(SD)openChill(2)}else{const l=SL.find(x=>x.k===k);if(l&&SD)openDetail(l)}};drawDash()}
 $('aDis').onclick=e=>{e.stopPropagation();const a=aCache&&aCache.a;if(a)try{localStorage.setItem(AKEY,a.lvl+'|'+new Date().toDateString())}catch(x){}$('aLbl').hidden=true};

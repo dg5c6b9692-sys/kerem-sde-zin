@@ -9,10 +9,25 @@ set -e
 F="$1"; OUT="$2"
 [ -f "$F" ] && [ -n "$OUT" ] || { echo "usage: sensor_build.sh <sensor.csv> <out.json>" >&2; exit 2; }
 # columns: 3 PAR1_cal and 5 PAR2_cal light (umol/m2/s; their mean is the light value), 8 PoreEC uS/cm, 9 TDR_ST soil C, 10 TDR_VWC %, 11 battery_voltage V,
-# 12 "HH:MM:SS DD/MM/YYYY", 13 humidity %, 14 air C. DLI (mol/m2/day) = sum of the day's hourly mean light x 3600 / 1e6 (2026-12-05).
-awk -F, 'NR>1 {
+# 12 "HH:MM:SS DD/MM/YYYY" (sensor clock, UTC+3 all year: converted to real Israel time by fix()), 13 humidity %, 14 air C. DLI (mol/m2/day) = sum of the day's hourly mean light x 3600 / 1e6 (2026-12-05).
+awk -F, '
+# Real time (owner, 2026-12-08): the sensor clock is fixed at UTC+3 (Israel summer time) all year, so in winter time it
+# runs an hour ahead. fix() returns real Israel time: an hour less outside summer time (summer time = the Friday before
+# the last Sunday of March 02:00 to the last Sunday of October 02:00). Checked against the CSV epoch column (always UTC+3).
+function dnum(y,m,d,  e,yo){ y-=(m<=2); e=int(y/400); yo=y-e*400; return e*146097+yo*365+int(yo/4)-int(yo/100)+int((153*(m+(m>2?-3:9))+2)/5)+d-1-719468 }
+function fix(y,m,d,h,mi,s,  x,dd,z,e,doe,yo,doy,mp,D,M,Y){
+  x=dnum(y,m,d)*1440+h*60+mi
+  if (!(y in S0)) { dd=dnum(y,3,31); S0[y]=(dd-(dd+4)%7-2)*1440+180; dd=dnum(y,10,31); S1[y]=(dd-(dd+4)%7)*1440+120 }
+  if (x<S0[y] || x>=S1[y]) x-=60
+  dd=int(x/1440); x-=dd*1440
+  z=dd+719468; e=int(z/146097); doe=z-e*146097; yo=int((doe-int(doe/1460)+int(doe/36524)-int(doe/146096))/365); doy=doe-(365*yo+int(yo/4)-int(yo/100)); mp=int((5*doy+2)/153)
+  D=doy-int((153*mp+2)/5)+1; M=(mp<10)?mp+3:mp-9; Y=yo+e*400+(M<=2)
+  return sprintf("%04d-%02d-%02dT%02d:%02d:%02d",Y,M,D,int(x/60),x%60,s)
+}
+NR>1 {
+
   split($12,a," "); split(a[1],t,":"); split(a[2],d,"/"); if (d[3]>2030 || d[3]<2020) next
-  k=sprintf("%04d-%02d-%02dT%02d",d[3],d[2],d[1],t[1]); s=k sprintf(":%02d:%02d",t[2],t[3])
+  s=fix(d[3]+0,d[2]+0,d[1]+0,t[1]+0,t[2]+0,t[3]+0); k=substr(s,1,13)
   na[k]++; at[k]+=$14; rh[k]+=$13; pa[k]+=($3+$5)/2; bv[k]+=$11
   if ($10>5) { ns[k]++; vw[k]+=$10; st[k]+=$9; ec[k]+=$8 }
   dk=substr(k,1,10); dn[dk]++; dat[dk]+=$14; drh[dk]+=$13; dpa[dk]+=($3+$5)/2; dbv[dk]+=$11; if ($10>5) { dns[dk]++; dvw[dk]+=$10; dst[dk]+=$9; dec[dk]+=$8 }

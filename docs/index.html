@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Kerem Sde Zin">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -286,6 +286,10 @@ header{background:#000;border-bottom:1px solid #f7cf7a}
  .hasdash .ctl button{background:none}
  .hasdash .ctl button.on{background:var(--sel)}
 }
+/* iPhone status bar (owner, 2026-12-09: "the top of the app is faded"): with the old "black-translucent" style the page was drawn under the clock line and iOS lays its own soft shade over it;
+   the style is now "black" (solid bar, page starts below it; takes effect only after the app is removed from the home screen and added again),
+   and until then the banner content sits lower so it is clear of that shade */
+@media(max-width:760px) and (display-mode:standalone){header{padding-top:calc(16px + env(safe-area-inset-top,0px))}}
 </style>
 
 </head>

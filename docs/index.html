@@ -110,6 +110,11 @@ header h1{font:700 18px/1 Inter,sans-serif;letter-spacing:-.01em;margin:0;white-
 .chart svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .chart text{font:12px Inter,sans-serif;fill:var(--mute)}
 .ctip{position:absolute;left:0;top:0;padding:6px 9px;border-radius:8px;background:#0b1014;border:1px solid var(--line);font-size:13px;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.ctip b{display:block;margin-bottom:4px}
+.ctip .vg{display:grid;grid-template-columns:auto auto auto;gap:2px 14px}
+.ctip .vg span:nth-child(3n+2),.ctip .vg span:nth-child(3n){text-align:right}
+.ctip .vg .vh{color:var(--mute);font-size:11px}
+.ctip .vg .vs::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px}
 .days{margin:10px 18px 18px}
 .days summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 0}
 .days table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
@@ -571,8 +576,11 @@ function drawChill(){const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=b
  // hover: the nearest day of either season; the tooltip gives this season's day (if counted yet) and last season's same date
  const mv=e=>{const r=svg.getBoundingClientRect(),t=t0+(e.clientX-r.left-M.l)/iw*(t1-t0),near=A=>A.reduce((a,p)=>!a||Math.abs(p.t-t)<Math.abs(a.t-t)?p:a,null),n1=near(P),n2=near(PP),tt=(n1&&n2?(Math.abs(n1.t-t)<=Math.abs(n2.t-t)?n1:n2):(n1||n2)).t,b=P.find(p=>p.t===tt),qs=SS.map(s=>({s,p:s.A.find(p=>p.t===tt)})).filter(o=>o.p),sg=v=>(v>=0?'+':'')+f(v);
   const X=x(tt),Yv=y(b?b.c:qs[0].p.c);cr.setAttribute('x1',X);cr.setAttribute('x2',X);cr.setAttribute('visibility','visible');dot.setAttribute('cx',X);dot.setAttribute('cy',Yv);dot.setAttribute('fill',b?col:qs[0].s.S.col);dot.setAttribute('visibility','visible');
-  tipE.textContent=[new Date(tt).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}),b?`this season: that day ${sg(b.raw)}${b.raw<0?' (counts 0)':''}, total ${f(b.c)} ${m.u}`:'',...qs.map(o=>`${o.s.S.label}: ${sg(o.p.raw)}, total ${f(o.p.c)}`)].filter(Boolean).join(' · ');tipE.hidden=false;
-  const tw=tipE.offsetWidth;tipE.style.transform=`translate(${Math.round(Math.min(Math.max(X-tw/2,0),W-tw))}px,${Math.round(Math.max(0,Yv-44))}px)`};
+  // vertical tooltip (owner, 2026-12-08): the date, then one row per season (this one first): that day and the season total
+  const rows=[['','that day','total '+m.u],...(b?[['this season',sg(b.raw)+(b.raw<0?' (counts 0)':''),f(b.c),col]]:[]),...qs.map(o=>[o.s.S.label,sg(o.p.raw),f(o.p.c),o.s.S.col])];
+  tipE.textContent='';const hd=document.createElement('b');hd.textContent=new Date(tt).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});tipE.appendChild(hd);
+  const vg=document.createElement('div');vg.className='vg';rows.forEach(r=>r.slice(0,3).forEach((v,i)=>{const s=document.createElement('span');s.textContent=v;if(!r[3])s.className='vh';else if(i===0){s.className='vs';s.style.setProperty('--c',r[3])}vg.appendChild(s)}));tipE.appendChild(vg);tipE.hidden=false;
+  const tw=tipE.offsetWidth,th=tipE.offsetHeight,sh=svg.getBoundingClientRect().height;tipE.style.transform=`translate(${Math.round(X+14+tw<=W?X+14:Math.max(0,X-14-tw))}px,${Math.round(Math.min(Math.max(0,Yv-th/2),Math.max(0,sh-th)))}px)`};
  const out=()=>{cr.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden');tipE.hidden=true};
  hitR.addEventListener('pointermove',mv);hitR.addEventListener('pointerdown',mv);hitR.addEventListener('pointerleave',out)}
 function drawDetail(){if(!det||$('sdet').hidden)return;if(det.chill)return drawChill();const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=box.clientHeight,P=det.pts,l=det.l;

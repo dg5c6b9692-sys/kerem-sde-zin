@@ -128,6 +128,8 @@ header h1{font:700 18px/1 Inter,sans-serif;letter-spacing:-.01em;margin:0;white-
 .slbl.alert span{display:block;font-weight:500;font-size:12px;color:#c9d3db;margin-top:3px}
 .slbl.alert .ax{position:absolute;right:3px;top:3px;width:24px;height:24px;background:none;border:0;color:#9aa7b2;font-size:17px;line-height:1;cursor:pointer}
 .slbl{position:relative;padding:8px 11px;border-radius:8px;background:rgba(10,14,18,.86);border:1px solid #3ad0ff;font:600 13px/1.3 Inter,sans-serif;white-space:nowrap;pointer-events:none}
+#sLbl,#cLbl{pointer-events:auto;cursor:pointer}
+#sLbl:active,#cLbl:active{background:#1c2a36}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lbl{position:absolute;left:0;top:0;transform-origin:50% 50%;font:600 12px/1.2 Inter,sans-serif;color:#fff;white-space:nowrap;text-shadow:0 0 3px #000,0 0 6px rgba(0,0,0,.8)}
 .tip{position:absolute;left:0;top:0;padding:4px 8px;border-radius:6px;background:rgba(10,14,18,.88);font-size:13px;white-space:nowrap;pointer-events:none;max-width:70%;overflow:hidden;text-overflow:ellipsis}
@@ -726,6 +728,9 @@ function drawAlert(hide){const el=$('aLbl');if(!aCache||aCache.sd!==SD||aCache.a
  if(hide||!a||dis===a.lvl+'|'+new Date().toDateString()){el.hidden=true;return}
  const k=a.lvl+a.t+a.x;if(el.dataset.k!==k){el.dataset.k=k;el.style.borderColor=a.col;$('aT').textContent=(a.warn?'⚠ ':'')+a.t;$('aT').style.color=a.col;$('aX').textContent=a.x}el.hidden=false}
 $('aLbl').onclick=()=>{const l=SL.find(x=>x.k==='vwc');if(l&&SD)openDetail(l)};
+// the two data boxes are buttons too (owner, 2026-12-08): they open Data & graphs (the bottom sheet on phones), at the sensor rows or at the Cold units row
+const goData=cold=>{$('main').classList.add('open');$('placesBtn').setAttribute('aria-expanded','true');setTimeout(()=>{const p=document.querySelector('.panel'),t=cold&&document.querySelector('button.sopen[aria-label*=cold]');if(t)t.scrollIntoView({block:'center'});else if(p)p.scrollTop=0},80)};
+[['sLbl',false],['cLbl',true]].forEach(([id,cold])=>{const b=$(id);b.setAttribute('role','button');b.tabIndex=0;b.title='Open data and graphs';b.onclick=()=>goData(cold);b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();goData(cold)}}});
 $('aDis').onclick=e=>{e.stopPropagation();const a=aCache&&aCache.a;if(a)try{localStorage.setItem(AKEY,a.lvl+'|'+new Date().toDateString())}catch(x){}$('aLbl').hidden=true};
 const sLbl=$('sLbl'),sv=new THREE.Vector3();
 // two boxes top left: the field sensor's latest values, and under it the 4 cold-unit models (owner, 2026-12-04)

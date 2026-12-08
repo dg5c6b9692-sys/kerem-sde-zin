@@ -197,6 +197,15 @@ header h1 small{display:block;font:600 9px/1 Inter,system-ui,sans-serif;letter-s
  .hasdash #irrBtn,.hasdash #varBtn,.hasdash #dataFab,.hasdash #aLbl,.hasdash #sLbl,.hasdash #cLbl{display:none!important}
  .hasdash .sdet{position:fixed;background:#4a0f29}
  .hasdash .tl{max-height:calc(100% - 40px)}
+ .hasdash .ctl{right:10px;top:10px;gap:0;border-radius:20px;overflow:hidden;background:rgba(58,11,32,.88);border:1px solid rgba(247,207,122,.4);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+ .hasdash .ctl button{width:38px;height:38px;border-radius:0;border:0;border-top:1px solid rgba(247,207,122,.2);background:none;font-size:11.5px}
+ .hasdash .ctl button:first-child{border-top:0}
+ .hasdash .ctl button.on{background:var(--sel)}
+ .hasdash .ctl svg{transform:scale(.82)}
+ .hasdash .sync{font-size:0;line-height:1.2;max-width:150px}
+ .hasdash .sync::before{content:"DATA";display:block;font:600 9px/1.3 Inter,system-ui,sans-serif;letter-spacing:.14em;color:rgba(255,244,207,.6)}
+ .hasdash .sync::after{content:attr(data-s);font:500 12.5px/1.3 Inter,system-ui,sans-serif}
+ .hasdash .sync.ok::after{color:#fff4cf}
 }
 #dash button{font:inherit;color:inherit}
 #dash .grab{width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin:0 auto 8px}
@@ -492,7 +501,7 @@ function goTo(target,dist,phi,theta,ms=700){const off=camera.position.clone().su
 function stepAnim(now){if(!anim)return;let k=Math.min(1,(now-anim.t0)/anim.ms);k=k<.5?2*k*k:1-(-2*k+2)**2/2;const a=anim.from,b=anim.to;
  controls.target.lerpVectors(a.t,b.t,k);sph.set(a.r+(b.r-a.r)*k,a.p+(b.p-a.p)*k,a.h+(b.h-a.h)*k);camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sph));if(k>=1)anim=null}
 function flyTo(n,ms){const b=bounds(n);if(!b)return;const c=new THREE.Vector3((b[0]+b[2])/2,0,-(b[1]+b[3])/2),ext=Math.max(b[2]-b[0],b[3]-b[1],30);
- goTo(c,Math.min(6000,ext/Math.tan(camera.fov*rad/2)*.85+20),null,null,ms)}
+ goTo(c,Math.min(6000,ext/Math.tan(camera.fov*rad/2)*(document.body.classList.contains('hasdash')&&innerWidth<=760?.56:.85)+20),null,null,ms)}
 
 // selection card + marker
 const marker=new THREE.Group(),ring=new THREE.Mesh(new THREE.RingGeometry(1.1,1.6,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffd84a,side:THREE.DoubleSide}));
@@ -801,10 +810,9 @@ function drawDash(){const el=document.getElementById('dash');if(!el)return;
  if(!SD||!SD.latest||!Array.isArray(SD.hours)){el.innerHTML='<div class="grab"></div><div class="meta"><span>Field sensor</span><span>no data yet</span></div>'+acts;return}
  addEce();const L=SD.latest,H=SD.hours.slice(-336),col=i=>H.map(h=>h[i]==null?null:+h[i]),num=(x,d)=>x==null||!isFinite(+x)?'–':(+x).toFixed(d),pc=x=>Math.max(0,Math.min(100,x)).toFixed(1)+'%';
  const rng=(v,d)=>{const o=v.filter(x=>x!==null);return o.length?[Math.min(...o),Math.max(...o)]:null};
- const a=vwcAlert(),tr=vwcTrend(),HEAD={wp:'Irrigate now',irr:'Soil is dry: below 16 %',soon:'Drying toward 16 %',ok:'Soil moisture is OK',skip:'Soil is wet enough',fc:'Soil is full',wet:'Very wet: check for leaks'};
+ const tr=vwcTrend(),low=L.bat!=null&&+L.bat<3.8?' · <b style="color:#ffb347">battery low '+num(L.bat,2)+' V</b>':'';
  let h='<div class="grab"></div>';
- if(a){const low=L.bat!=null&&+L.bat<3.8?' Station battery low ('+num(L.bat,2)+' V).':'';h+='<button type="button" class="st" data-k="vwc" style="border-color:'+a.col+'88"><i style="background:'+a.col+'">'+(a.warn?'!':'✓')+'</i><div><b style="color:'+a.col+'">'+(HEAD[a.lvl]||'Soil moisture')+'</b><span>'+a.x+low+'</span></div></button>'}
- h+='<div class="meta"><span>Field sensor</span><span>'+fmtT(L.t||'')+' · lines show 14 days</span></div>';
+ h+='<div class="meta"><span>Field sensor</span><span>'+fmtT(L.t||'')+(low||' · lines show 14 days')+'</span></div>';
  const v=L.vwc==null?null:+L.vwc;
  h+='<button type="button" class="tile soil" data-k="vwc"><div class="lab"><i style="background:#5cb8ff"></i>Soil moisture · 30 cm</div><div class="val">'+num(v,1)+'<small>% VWC</small>'+(tr==null?'':'<em>'+(tr>=0?'▲ ':'▼ ')+Math.abs(tr).toFixed(1)+' % a day</em>')+'</div>'+spark(col(3),'#5cb8ff')+'<div class="gauge">'+(v==null?'':'<u style="left:'+pc((v-8)/20*100)+'"></u>')+'</div><div class="gl"><span style="left:2%"><b>9</b> wilt</span><span style="left:40%;transform:translateX(-50%)"><b>16</b> irrigate</span><span style="left:60%;transform:translateX(-50%)"><b>20</b> skip</span><span style="right:0"><b>22–24</b> full</span></div></button>';
  const tile=(k,dot,lab,val,u,sv,prog,sub)=>'<button type="button" class="tile" data-k="'+k+'"><div class="lab"><i style="background:'+dot+'"></i>'+lab+'</div><div class="val">'+val+'<small>'+u+'</small></div>'+sv+'<div class="prog">'+prog+'</div><div class="sub">'+sub+'</div></button>';
@@ -819,6 +827,7 @@ function drawDash(){const el=document.getElementById('dash');if(!el)return;
   +tile('soil','#ffc857','Soil temperature · 30 cm',num(L.soil,1),'°C',spark(col(4),'#ffc857'),rs[0],rs[1])+'</div>'+acts;
  el.innerHTML=h}
 if($('dataFab')){const d=document.createElement('section');d.id='dash';d.setAttribute('aria-label','Farm dashboard');$('main').append(d);document.body.classList.add('hasdash');
+ {const sy=$('sync'),up=()=>{sy.dataset.s=sy.textContent.replace(/^(site )?data updated /i,'').replace(/^updated /i,'').replace(/ \(updates.*$/,'')};new MutationObserver(up).observe(sy,{childList:true,characterData:true,subtree:true});up()}
  d.onclick=e=>{const t=e.target.closest('[data-k]');if(!t)return;const k=t.dataset.k;if(k==='all')goData(false);else if(k==='cold'){if(SD)openChill(2)}else{const l=SL.find(x=>x.k===k);if(l&&SD)openDetail(l)}};drawDash()}
 $('aDis').onclick=e=>{e.stopPropagation();const a=aCache&&aCache.a;if(a)try{localStorage.setItem(AKEY,a.lvl+'|'+new Date().toDateString())}catch(x){}$('aLbl').hidden=true};
 const sLbl=$('sLbl'),sv=new THREE.Vector3();

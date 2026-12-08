@@ -873,10 +873,14 @@ function drawDash(){const el=document.getElementById('dash');if(!el)return;
 let dashShown=false;
 function dashIn(el){if(dashShown||!el.animate||getComputedStyle(el).display==='none')return;const v=$('view').getBoundingClientRect();if(!v.height)return;dashShown=true;
  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
- const cx=v.left+v.width/2,cy=v.top+v.height/2,T=[...el.querySelectorAll('.tile')];if(!T.length)return;const ov=el.style.overflow;el.style.overflow='visible';let left=T.length;
- T.forEach((t,i)=>{const r=t.getBoundingClientRect(),dx=cx-(r.left+r.width/2),dy=cy-(r.top+r.height/2);
-  const an=t.animate([{transform:`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(.08)`,opacity:0},{transform:'none',opacity:1}],{duration:1300,delay:250+i*160,easing:'cubic-bezier(.33,0,.2,1)',fill:'backwards'});
-  const done=()=>{if(--left<=0)el.style.overflow=ov};an.onfinish=done;an.oncancel=done})}
+ // all together (owner, 2026-12-09): the black panel itself, the line above the tiles, the five tiles and the three buttons
+ const cx=v.left+v.width/2,cy=v.top+v.height/2,bk=document.createElement('div'),cs=getComputedStyle(el);
+ bk.style.cssText='position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:22px 22px 0 0;background:'+cs.backgroundColor+';border-top:'+cs.borderTopWidth+' solid '+cs.borderTopColor;
+ el.prepend(bk);el.style.setProperty('background','transparent','important');el.style.setProperty('border-top-color','transparent','important');const ov=el.style.overflow;el.style.overflow='visible';
+ const T=[bk,...el.querySelectorAll('.grab,.meta,.tile,.acts>*')];let left=T.length;
+ let fin=false;const tidy=()=>{if(fin)return;fin=true;bk.remove();el.style.removeProperty('background');el.style.removeProperty('border-top-color');el.style.overflow=ov},end=()=>{if(--left<=0)tidy()};setTimeout(tidy,2100);
+ T.forEach(t=>{const r=t.getBoundingClientRect(),dx=cx-(r.left+r.width/2),dy=cy-(r.top+r.height/2);
+  const an=t.animate([{transform:`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(.08)`,opacity:0},{transform:'none',opacity:1}],{duration:1400,delay:250,easing:'cubic-bezier(.33,0,.2,1)',fill:'backwards'});an.onfinish=end;an.oncancel=end})}
 if($('dataFab')){const d=document.createElement('section');d.id='dash';d.setAttribute('aria-label','Farm dashboard');$('main').append(d);document.body.classList.add('hasdash');
  {const sy=$('sync'),up=()=>{sy.dataset.s=sy.textContent.replace(/^(site )?data updated /i,'').replace(/^updated /i,'').replace(/ \(updates.*$/,'')};new MutationObserver(up).observe(sy,{childList:true,characterData:true,subtree:true});up()}
  d.onclick=e=>{const t=e.target.closest('[data-k]');if(!t)return;const k=t.dataset.k;if(k==='all')goData(false);else if(k==='cold'){if(SD)openChill(2)}else{const l=SL.find(x=>x.k===k);if(l&&SD)openDetail(l)}};drawDash()}

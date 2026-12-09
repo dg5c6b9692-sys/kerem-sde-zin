@@ -764,9 +764,9 @@ function drawDetail(){if(!det||$('sdet').hidden)return;$('sdet').classList.toggl
  if(!W||!H)return;if(P.length<(det.dots?1:2)){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No readings in this range</text>`;return}
  const m={l:46,r:16,t:14,b:(l.k==='vwc'&&IRR.length?46:28)},iw=W-m.l-m.r,ih=H-m.t-m.b,ref=REF[l.k]||{};
  let lo=Math.min(...P.map(p=>p.v)),hi=Math.max(...P.map(p=>p.v));if(det.pts2&&det.pts2.length){lo=Math.min(lo,...det.pts2.map(p=>p.v));hi=Math.max(hi,...det.pts2.map(p=>p.v))}if(ref.band){lo=Math.min(lo,ref.band[0]);hi=Math.max(hi,ref.band[1])}if(ref.line){lo=Math.min(lo,ref.line[0]);hi=Math.max(hi,ref.line[0])}if(ref.wp)lo=Math.min(lo,ref.wp[0]);if(ref.hl)ref.hl.forEach(h=>{lo=Math.min(lo,h[0]);hi=Math.max(hi,h[0])});
-  // air temperature: fixed scale 0–35 °C, wider only if a reading falls outside (owner, 2026-12-09)
-  if(l.k==='air'){lo=Math.min(lo,0);hi=Math.max(hi,35)}
- const Y=(l.k==='air'&&lo>=0&&hi<=35)?{lo:0,hi:35,st:5}:nice(lo,hi,H<260?4:5),t0=det.x0??P[0].t,t1=det.x1??P[P.length-1].t,x=t=>m.l+(t-t0)/((t1-t0)||1)*iw,y=v=>m.t+ih-(v-Y.lo)/((Y.hi-Y.lo)||1)*ih;
+  // fixed scales (owner, 2026-12-09): air temperature 0–35 °C, soil temperature 10–30 °C, ticks every 5; nice() takes over only if a reading falls outside
+  const FIX={air:[0,35,5],soil:[10,30,5]}[l.k];if(FIX){lo=Math.min(lo,FIX[0]);hi=Math.max(hi,FIX[1])}
+ const Y=(FIX&&lo===FIX[0]&&hi===FIX[1])?{lo:FIX[0],hi:FIX[1],st:FIX[2]}:nice(lo,hi,H<260?4:5),t0=det.x0??P[0].t,t1=det.x1??P[P.length-1].t,x=t=>m.l+(t-t0)/((t1-t0)||1)*iw,y=v=>m.t+ih-(v-Y.lo)/((Y.hi-Y.lo)||1)*ih;
  let g='';for(let v=Y.lo;v<=Y.hi+Y.st/2;v+=Y.st){const yy=y(v).toFixed(1);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy}" y2="${yy}" stroke="#26323c" stroke-width="1"/><text x="${m.l-8}" y="${+yy+4}" text-anchor="end">${+v.toFixed(3)}</text>`}
  const dayMs=864e5,short=det.h>0&&det.h<=24,step=short?(W<520?6:3)*3600e3:Math.max(1,Math.ceil((t1-t0)/dayMs*58/iw))*dayMs;let tk=new Date(t0);short?tk.setMinutes(0,0,0):tk.setHours(0,0,0,0);let tt=tk.getTime();if(tt<t0)tt+=short?3600e3:dayMs;
  if(short)while(new Date(tt).getHours()%(step/3600e3))tt+=3600e3;

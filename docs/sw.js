@@ -1,6 +1,6 @@
 // Kerem Sde Zin offline cache. The app shell, libraries, icons and imagery tiles are cache-first;
 // data/ (sensor.json, vineyard.kml) and the PDFs are network-first, so the newest data shows whenever there is a connection.
-const SHELL = 'kerem-shell-v22', TILES = 'kerem-tiles-v1', DATA = 'kerem-data-v1';
+const SHELL = 'kerem-shell-v23', TILES = 'kerem-tiles-v1', DATA = 'kerem-data-v1';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'vendor/three.min.js', 'vendor/OrbitControls.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });

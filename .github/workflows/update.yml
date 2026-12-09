@@ -1,3 +1,37 @@
+name: Sensor every 30 min
+on:
+  schedule: [{cron: '7,37 * * * *'}]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
+    steps:
+      - uses: actions/checkout@v4
+      - env: {U: '${{ secrets.SENSOR_USER }}', P: '${{ secrets.SENSOR_PASS }}', URL: '${{ secrets.SENSOR_URL }}'}
+        run: |
+          # GitHub starts scheduled jobs only about once an hour, however often they are asked for.
+          # So one run now stays alive and refreshes the data every 30 minutes (up to 4 times),
+          # and steps aside as soon as a newer run has taken over. Downloads are never less than 20 minutes apart.
+          git config user.name bot && git config user.email bot@noreply.github.com
+          for i in 1 2 3 4; do
+            git pull -q --rebase origin main || true
+            last=$(git log -1 --format=%ct -- docs/data/sensor.json)
+            age=$(( ( $(date +%s) - ${last:-0} ) / 60 ))
+            if [ "$age" -lt 20 ]; then
+              if [ "$i" -gt 1 ]; then echo "a newer run has taken over"; exit 0; fi
+              echo "data is $age min old: no download this time"
+            elif curl -sf -u "$U:$P" -o "$RUNNER_TEMP/s.csv" "$URL"; then
+              bash tools/sensor_build.sh "$RUNNER_TEMP/s.csv" docs/data/sensor.json
+              git add docs/data
+              git commit -qm "Sensor data" && git push || true
+            else
+              echo "download refused or failed: keeping the old data"
+            fi
+            if [ "$i" -lt 4 ]; then sleep 1800; fi
+          done
 name: Hourly sensor
 on:
   schedule: [{cron: '7,37 * * * *'}]

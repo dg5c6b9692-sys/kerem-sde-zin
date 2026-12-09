@@ -780,6 +780,12 @@ function drawDetail(){if(!det||$('sdet').hidden)return;$('sdet').classList.toggl
 
  let d='';P.forEach((p,i)=>{d+=(i&&p.t-P[i-1].t<=(det.gap||3*3600e3)?'L':'M')+x(p.t).toFixed(1)+' '+y(p.v).toFixed(1)});
  g+=`<path d="${d}" fill="none" stroke="${l.col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+ // hours with no station data: a thin dashed line across each gap (owner, 2026-12-09)
+ {let dg='';P.forEach((p,i)=>{if(i&&p.t-P[i-1].t>(det.gap||3*3600e3))dg+='M'+x(P[i-1].t).toFixed(1)+' '+y(P[i-1].v).toFixed(1)+'L'+x(p.t).toFixed(1)+' '+y(p.v).toFixed(1)});
+ if(dg)g+=`<path d="${dg}" fill="none" stroke="${l.col}" stroke-width="1.5" stroke-dasharray="3 4" opacity=".75"/>`;
+ // air temperature: the line turns green below 7.2 °C (chill), owner 2026-12-09
+ if(l.k==='air'){const yc=y(7.2);g+=`<clipPath id="sdCold"><rect x="${m.l}" y="${yc.toFixed(1)}" width="${iw}" height="${Math.max(0,m.t+ih-yc).toFixed(1)}"/></clipPath><g clip-path="url(#sdCold)"><path d="${d}" fill="none" stroke="#5fd38d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`+(dg?`<path d="${dg}" fill="none" stroke="#5fd38d" stroke-width="1.5" stroke-dasharray="3 4"/>`:'')+`</g>`}}
+
  if(det.pts2&&det.pts2.length){let d2='';det.pts2.forEach((p,i,A)=>{d2+=(i&&p.t-A[i-1].t<=(det.gap||3*3600e3)?'L':'M')+x(p.t).toFixed(1)+' '+y(p.v).toFixed(1)});const q=det.pts2[det.pts2.length-1];
   g+=`<path d="${d2}" fill="none" stroke="${det.p2col||'#ffd84a'}" stroke-width="2" stroke-dasharray="${det.p2col?'none':'6 3'}" stroke-linejoin="round"/>`+(det.p2lab?'':`<text x="${W-m.r-6}" y="${(y(q.v)-8).toFixed(1)}" text-anchor="end" style="fill:#ffe58a">ECe (estimated)</text>`)}
  // manual readings: a dot per reading and a name at each line's last point

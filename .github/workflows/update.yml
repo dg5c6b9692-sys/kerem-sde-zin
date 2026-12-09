@@ -18,7 +18,7 @@ jobs:
           git config user.name bot && git config user.email bot@noreply.github.com
           for i in 1 2 3 4; do
             git pull -q --rebase origin main || true
-            last=$(git log -1 --format=%ct -- docs/data/sensor.json)
+            last=$(date -d "$(jq -r .updated docs/data/sensor.json)" +%s 2>/dev/null)
             age=$(( ( $(date +%s) - ${last:-0} ) / 60 ))
             if [ "$age" -lt 20 ]; then
               if [ "$i" -gt 1 ]; then echo "a newer run has taken over"; exit 0; fi

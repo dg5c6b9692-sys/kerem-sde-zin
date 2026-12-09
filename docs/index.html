@@ -963,7 +963,7 @@ function dashIn(el){if(dashShown||!el.animate||getComputedStyle(el).display==='n
 function dashOver(){const d=document.getElementById('dash');if(!d||!matchMedia('(max-width:760px)').matches||getComputedStyle(d).display==='none')return 0;return d.offsetHeight}
 function viewFovH(){return camera.view&&camera.view.enabled?camera.view.fullHeight:view.clientHeight}
 if($('dataFab')){const d=document.createElement('section');d.id='dash';d.setAttribute('aria-label','Farm dashboard');$('main').append(d);document.body.classList.add('hasdash');ro.observe(d);
- {const sy=$('sync'),up=()=>{sy.dataset.s=sy.textContent.replace(/^(site )?data updated /i,'').replace(/^updated /i,'').replace(/ \(updates.*$/,'')};new MutationObserver(up).observe(sy,{childList:true,characterData:true,subtree:true});up()}
+ {const sy=$('sync'),up=()=>{sy.dataset.s=sy.textContent.replace(/^no newer data yet: last site update /i,'').replace(/^last mac refresh /i,'').replace(/^shared data (not reachable yet|unavailable): showing data as published$/i,'as published').replace(/^(site )?data updated /i,'').replace(/^updated /i,'').replace(/ \(updates.*$/,'')};new MutationObserver(up).observe(sy,{childList:true,characterData:true,subtree:true});up()}
  d.onclick=e=>{const t=e.target.closest('[data-k]');if(!t)return;const k=t.dataset.k;if(k==='all')goData(false);else if(k==='cold'){if(SD)openChill(2)}else{const l=SL.find(x=>x.k===k);if(l&&SD)openDetail(l)}};drawDash()}
 $('aDis').onclick=e=>{e.stopPropagation();const a=aCache&&aCache.a;if(a)try{localStorage.setItem(AKEY,a.lvl+'|'+new Date().toDateString())}catch(x){}$('aLbl').hidden=true};
 const sLbl=$('sLbl'),sv=new THREE.Vector3();

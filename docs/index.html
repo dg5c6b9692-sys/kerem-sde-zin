@@ -240,7 +240,7 @@ header h1 small{display:block;font:600 9px/1 Inter,system-ui,sans-serif;letter-s
 html,body{background:#5e1433}
 @supports(height:100dvh){.app{height:100dvh}}
 header{box-shadow:none}
-header h1{font:700 24px/1 ui-serif,"New York",Georgia,"Times New Roman",serif;letter-spacing:0;color:#fff;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+header h1{font:700 18px/1 ui-serif,"New York",Georgia,"Times New Roman",serif;letter-spacing:0;color:#fff;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 header h1 small{font-weight:700;color:#ffd98a;-webkit-font-smoothing:antialiased}
 .brand svg{box-shadow:0 0 0 1.5px #f7cf7a}
 #dash{--bg:#6b1a3e;box-shadow:none!important;border-top:1.5px solid #f7cf7a!important}
@@ -299,6 +299,26 @@ header{background:#000;border-bottom:1px solid #f7cf7a}
  .hasdash #dash .tile,.hasdash #dash .acts>*{background:rgba(10,10,12,var(--ba,1));-webkit-backdrop-filter:blur(calc(14px*var(--ba,1))) saturate(1.3);backdrop-filter:blur(calc(14px*var(--ba,1))) saturate(1.3);box-shadow:0 6px 18px rgba(0,0,0,calc(.35*var(--ba,1)));border-color:rgba(255,255,255,calc(.45 - .27*var(--ba,1)))}
  .hasdash #dash .tile *,.hasdash #dash .acts>*{text-shadow:0 1px 3px rgba(0,0,0,calc(.95*(1 - var(--ba,1)))),0 0 8px rgba(0,0,0,calc(.7*(1 - var(--ba,1))))}
 }
+/* cold units graph on one phone screen, no scrolling (owner, 2026-12-09) */
+.sdet .about{display:none}
+@media(max-width:760px){
+ .sdet.cold{overflow:hidden;height:100%}
+ .sdet.cold .sdh{padding:8px 14px 2px;gap:4px 10px}
+ .sdet.cold .sdh h2{font-size:16px}
+ .sdet.cold .sdh .now{font-size:24px;margin-top:2px}
+ .sdet.cold .sdh .x{width:34px;height:34px;font-size:18px}
+ .sdet.cold:not(.showwhen) .when{display:none}
+ .sdet.cold .when{font-size:11.5px;line-height:1.35;max-height:30vh;overflow:auto}
+ .sdet.cold .about{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);background:#18181b;color:var(--acc);font:600 11.5px/1.4 Inter,system-ui,sans-serif}
+ .sdet.cold .seg{flex-wrap:nowrap;overflow-x:auto;gap:4px;padding:4px 10px 6px}
+ .sdet.cold .seg button{min-height:30px;padding:0 8px;font-size:11.5px;white-space:nowrap;flex:none}
+ .sdet.cold .stats{grid-template-columns:repeat(3,1fr);gap:5px;padding:0 14px 6px}
+ .sdet.cold .stats div{padding:4px 7px;border-radius:8px}
+ .sdet.cold .stats b{font-size:14px}
+ .sdet.cold .stats span{font-size:10px;line-height:1.25;display:block}
+ .sdet.cold .chart{flex:1 1 auto;height:auto;min-height:190px;margin:0 6px}
+ .sdet.cold .days{flex:none}
+}
 </style>
 
 </head>
@@ -341,7 +361,7 @@ header{background:#000;border-bottom:1px solid #f7cf7a}
       <a id="varBtn" href="Varieties.pdf" target="_blank" rel="noopener" aria-label="Open the varieties PDF"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 2h8l5 5v15H6z M14 2v5h5 M9 13h7 M9 17h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>Varieties</a>
       <a id="irrBtn" href="Irrigation-calendar-2027.pdf" target="_blank" rel="noopener" aria-label="Open the 2027 irrigation calendar PDF"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3C9 7.5 6.5 10.6 6.5 14a5.5 5.5 0 0 0 11 0C17.5 10.6 15 7.5 12 3z" fill="none" stroke="#4aa3ff" stroke-width="1.8" stroke-linejoin="round"/></svg>Irrigation</a>
       <div class="sdet" id="sdet" role="dialog" aria-labelledby="sdTitle" hidden>
-        <div class="sdh"><div><h2 id="sdTitle"></h2><div class="now" id="sdNow"></div><div class="when" id="sdWhen"></div></div>
+        <div class="sdh"><div><h2 id="sdTitle"></h2><div class="now" id="sdNow"></div><div class="when" id="sdWhen"></div><button class="about" id="sdAbout" type="button" aria-expanded="false">About this model</button></div>
           <button class="x" id="sdX" type="button" aria-label="Close the graph">×</button></div>
         <div class="seg" id="sdSeg" role="group" aria-label="Time range"></div>
         <div class="stats" id="sdStats"></div>
@@ -732,7 +752,7 @@ function drawChill(){const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=b
   const tw=tipE.offsetWidth,th=tipE.offsetHeight,sh=svg.getBoundingClientRect().height;tipE.style.transform=`translate(${Math.round(X+14+tw<=W?X+14:Math.max(0,X-14-tw))}px,${Math.round(Math.min(Math.max(0,Yv-th/2),Math.max(0,sh-th)))}px)`};
  const out=()=>{cr.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden');tipE.hidden=true};
  hitR.addEventListener('pointermove',mv);hitR.addEventListener('pointerdown',mv);hitR.addEventListener('pointerleave',out)}
-function drawDetail(){if(!det||$('sdet').hidden)return;if(det.chill)return drawChill();const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=box.clientHeight,P=det.pts,l=det.l;
+function drawDetail(){if(!det||$('sdet').hidden)return;$('sdet').classList.toggle('cold',!!det.chill);if(det.chill)return drawChill();const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=box.clientHeight,P=det.pts,l=det.l;
  if(!W||!H)return;if(P.length<(det.dots?1:2)){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No readings in this range</text>`;return}
  const m={l:46,r:16,t:14,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b,ref=REF[l.k]||{};
  let lo=Math.min(...P.map(p=>p.v)),hi=Math.max(...P.map(p=>p.v));if(det.pts2&&det.pts2.length){lo=Math.min(lo,...det.pts2.map(p=>p.v));hi=Math.max(hi,...det.pts2.map(p=>p.v))}if(ref.band){lo=Math.min(lo,ref.band[0]);hi=Math.max(hi,ref.band[1])}if(ref.line){lo=Math.min(lo,ref.line[0]);hi=Math.max(hi,ref.line[0])}if(ref.wp)lo=Math.min(lo,ref.wp[0]);
@@ -874,6 +894,8 @@ const goData=cold=>{$('main').classList.add('open');$('placesBtn').setAttribute(
 function rdLine(t){if(!t)return'';const d=new Date(t);if(isNaN(d))return t;const m=Math.max(0,Math.round((Date.now()-d)/6e4)),hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),td=new Date().toDateString()===d.toDateString(),ag=m<60?m+' min ago':m<2880?Math.floor(m/60)+' h '+(m%60?m%60+' min ':'')+'ago':Math.round(m/1440)+' days ago';return 'Data update - '+fmtT(t)}
 setInterval(()=>document.querySelectorAll('.rdg').forEach(e=>e.textContent=rdLine(e.dataset.t)),60e3);
 $('glassBtn')&&(()=>{const b=$('glassBtn'),p=$('glassPop'),r=$('glassR'),set=v=>{document.body.style.setProperty('--ba',v/100);b.classList.toggle('on',v<100);try{localStorage.setItem('kerem-boxes-v1',v)}catch(e){}};let v=100;try{const s=localStorage.getItem('kerem-boxes-v1');if(s!==null&&!isNaN(+s))v=+s;else if(localStorage.getItem('kerem-clear-v1')==='1')v=0}catch(e){}r.value=v;set(v);r.oninput=()=>set(+r.value);b.onclick=()=>{p.hidden=!p.hidden};document.addEventListener('pointerdown',e=>{if(!p.hidden&&!p.contains(e.target)&&!b.contains(e.target))p.hidden=true},true)})();
+// cold units page fits one phone screen (owner, 2026-12-09): the model text hides behind "About this model"
+$('sdAbout')&&($('sdAbout').onclick=()=>{const s=$('sdet'),o=s.classList.toggle('showwhen');$('sdAbout').setAttribute('aria-expanded',String(o));$('sdAbout').textContent=o?'Hide the model text':'About this model';drawDetail()});
 function drawDash(){const el=document.getElementById('dash');if(!el)return;
  const ir=$('irrBtn'),vr=$('varBtn'),acts='<div class="acts"><a href="'+(ir?ir.href:'#')+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#5cb8ff" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg>Irrigation</a><a href="'+(vr?vr.href:'#')+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#ff7eb6" stroke-width="2" stroke-linejoin="round"><path d="M6 2h8l5 5v15H6z M14 2v5h5 M9 13h7 M9 17h7"/></svg>Varieties</a><button type="button" data-k="all"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#f0c165" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 8-9"/><path d="M3 21h18"/></svg>Graphs</button></div>';
  if(!SD||!SD.latest||!Array.isArray(SD.hours)){el.innerHTML='<div class="grab"></div><div class="meta"><span>no data yet</span></div>'+acts;return}

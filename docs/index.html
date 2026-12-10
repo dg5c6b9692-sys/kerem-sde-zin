@@ -106,7 +106,7 @@ header h1{font:700 18px/1 Inter,sans-serif;letter-spacing:-.01em;margin:0;white-
 .stats div{background:#1b252e;border-radius:10px;padding:8px 12px}
 .stats b{display:block;font:700 18px/1.2 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .stats span{font-size:12px;color:var(--mute)}
-.chart{position:relative;height:clamp(220px,42vh,380px);margin:0 10px;flex:none}.yrs{margin:2px 10px 4px;flex:none}.yrs .yk{font-size:12px;color:#a9a9b0;margin:6px 0 2px 46px;line-height:1.3}#sdYSvg{display:block;width:100%;height:220px}@media (max-width:760px){#sdYSvg{height:230px}.yrs .yk{font-size:11px}}
+.chart{position:relative;height:clamp(220px,42vh,380px);margin:0 10px;flex:none}.yrs{margin:2px 10px 4px;flex:none}.yrs .yk{font-size:12px;color:#a9a9b0;margin:6px 0 2px 46px;line-height:1.3}#sdYSvg{display:block;width:100%;height:220px}@media (max-width:760px){#sdYSvg{height:230px}.yrs .yk{font-size:11px}}.trd{margin:10px 10px 4px;flex:none}.trd .tk{font-size:12px;color:#a9a9b0;margin:0 0 6px 4px;line-height:1.3}.trd .tb{display:flex;gap:6px;margin:0 0 6px 4px}.trd .tb button{font:600 13px system-ui,-apple-system,sans-serif;color:#fff;background:#18181b;border:1px solid #2b2b30;border-radius:999px;padding:5px 14px;cursor:pointer}.trd .tb button.on{background:#fff;color:#000;border-color:#fff}.trd .tt{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px}.trd .tt b{font-size:15px}.trd .tt span{font-size:22px;font-weight:800}.trd .tt small{font-size:12px;color:#a9a9b0;font-weight:600}.trd .tt .w{color:#ff6b5a}.trd .tt .c{color:#5aa9ff}.trd .ts{font-size:11.5px;color:#a9a9b0;margin:1px 4px 2px}#sdTSvg{display:block;width:100%;height:220px}
 .chart svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .chart text{font:12px Inter,sans-serif;fill:var(--mute)}
 .ctip{position:absolute;left:0;top:0;padding:6px 9px;border-radius:8px;background:#0b1014;border:1px solid var(--line);font-size:13px;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
@@ -397,7 +397,7 @@ header{background:#000;border-bottom:1px solid #f7cf7a}
         <div class="seg" id="sdSeg" role="group" aria-label="Time range"></div>
         <div class="stats" id="sdStats"></div>
         <div class="chart" id="sdChart"><svg id="sdSvg" role="img"></svg><div class="ctip" id="sdTip" hidden></div></div>
-        <div class="yrs" id="sdYears" hidden><div class="yk" id="sdYKey"></div><svg id="sdYSvg" role="img" aria-label="Monthly mean air temperature of every year since 2000"></svg></div><details class="days"><summary>Day by day</summary><div style="overflow-x:auto"><table><thead id="sdHead"><tr><th>Day</th><th>Min</th><th>Max</th><th>Average</th></tr></thead><tbody id="sdDays"></tbody></table></div></details>
+        <div class="yrs" id="sdYears" hidden><div class="yk" id="sdYKey"></div><svg id="sdYSvg" role="img" aria-label="Monthly mean air temperature of every year since 2000"></svg></div><div class="trd" id="sdTrend" hidden><div class="tk">Average temperature: the trend (IMS Sde Boker) · <b style="color:#ff9f43">this year</b> · <span style="color:#f0c165">usual</span> · <span style="color:#ff8a7a">warmer</span> / <span style="color:#7fbaff">colder</span></div><div class="tb" id="sdTSeg"><button type="button" data-v="d">Days</button><button type="button" data-v="m">Months</button><button type="button" data-v="y">Years</button></div><div id="sdTHead"></div><svg id="sdTSvg" role="img" aria-label="Average temperature compared with the usual, by days, months or years"></svg></div><details class="days"><summary>Day by day</summary><div style="overflow-x:auto"><table><thead id="sdHead"><tr><th>Day</th><th>Min</th><th>Max</th><th>Average</th></tr></thead><tbody id="sdDays"></tbody></table></div></details>
       </div>
       <div class="tip" id="tip" hidden></div>
       <div class="tl">
@@ -832,7 +832,51 @@ function drawYears(){const box=$('sdYears');if(!box)return;const on=!!(det&&det.
  $('sdYKey').innerHTML=`${key} · <b style="color:#ff9f43">${cy}</b> · <span style="color:${col(y0)}">${y0}</span> → <span style="color:${col(y1)}">${y1}</span>`}
 
 
-function drawDetail(){if(!det||$('sdet').hidden)return;$('sdet').classList.toggle('cold',!!det.chill);$('sdAbout').textContent=$('sdet').classList.contains('showwhen')?'Hide':(det.chill?'About this model':'Details');drawYears();if(det.chill)return drawChill();const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=box.clientHeight,P=det.pts,l=det.l;
+// average temperature trend (owner, 2026-12-10: "compare the average temp between days, months, years to see the trend", "graphs with lines", "do everything like the months design"):
+// daily mean = (high+low)/2 from IMSH/IMSL (IMS Sde Boker station), usual = 2000 to last year; orange = this year, gold dashes = usual, thin grey = each past year, red/blue = warmer/colder
+let TRV='d';
+function drawTrend(){const box=$('sdTrend');if(!box)return;const on=!!(det&&det.l&&det.l.k==='air'&&!det.chill);box.hidden=!on;if(!on)return;
+ const svg=$('sdTSvg'),W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+ [...$('sdTSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.v===TRV));
+ const ys=Object.keys(IMSH).map(Number).sort((a,b)=>a-b),cy=ys[ys.length-1],past=ys.filter(y=>y<cy),MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],ST=[0,31,59,90,120,151,181,212,243,273,304,334];
+ const dm=(y,i)=>{const h=IMSH[y],l=IMSL[y];if(!h||!l||h[i]==null||l[i]==null)return null;return(h[i]+l[i])/20};
+ const avg=a=>a.length?a.reduce((p,q)=>p+q,0)/a.length:null,sg=v=>(Math.abs(v)<.05?'+0.0':(v>=0?'+':'−')+Math.abs(v).toFixed(1));
+ const dl=i=>{const d=new Date(Date.UTC(2001,0,1+i));return d.getUTCDate()+' '+MN[d.getUTCMonth()]};
+ let e=364;while(e>0&&dm(cy,e)==null)e--;
+ const usD=[];for(let i=0;i<365;i++)usD.push(avg(past.map(y=>dm(y,i)).filter(v=>v!=null)));
+ let o;
+ if(TRV==='d'){const I=[];for(let k=29;k>=0;k--){const i=e-k;I.push(i<0?{i:i+365,b:1}:{i,b:0})}
+  const val=(y,q)=>dm(y-q.b,q.i),grey=past.filter(y=>y>ys[0]).map(y=>I.map(q=>val(y,q))),usual=I.map((q,k)=>avg(grey.map(a=>a[k]).filter(v=>v!=null))),cur=I.map(q=>val(cy,q));
+  const n=cur.filter(v=>v!=null).length,w=cur.filter((v,k)=>v!=null&&v>usual[k]).length;
+  o={title:'Days · last 30',sub:`${w} days warmer than usual, ${n-w} colder · grey = the same dates in each year`,grey,cur,usual,lab:k=>(29-k)%3===0,fs:9.5,r:2.4,xl:I.map((q,k)=>[k,dl(q.i),k===29?'end':'middle']).filter((_,k)=>(29-k)%7===0&&k>2)};
+ }else if(TRV==='m'){const mean=(y,m)=>{const v=[];for(let i=ST[m];i<(ST[m+1]||365);i++){const q=dm(y,i);if(q!=null)v.push(q)}return v.length>=20?avg(v):null};
+  const grey=past.map(y=>MN.map((_,m)=>mean(y,m))),usual=MN.map((_,m)=>avg(grey.map(a=>a[m]).filter(v=>v!=null))),cur=MN.map((_,m)=>mean(cy,m));
+  o={title:'Months · '+cy,sub:'Monthly average · grey = each year '+past[0]+'–'+past[past.length-1],grey,cur,usual,lab:()=>true,xl:MN.map((s,m)=>[m,s[0]])};
+ }else{const full=y=>{let n=0;for(let i=0;i<365;i++)if(dm(y,i)!=null)n++;return n>=330&&dm(y,361)!=null};
+  const ya=y=>avg([...Array(365)].map((_,i)=>dm(y,i)).filter(v=>v!=null));
+  const K=ys,cur=K.map(y=>full(y)?ya(y):null),Kf=K.filter((y,j)=>cur[j]!=null),base=avg(Kf.filter(y=>y<cy).map(y=>cur[K.indexOf(y)]));
+  const d=[];for(let i=0;i<=e;i++){const v=dm(cy,i);if(v!=null&&usD[i]!=null)d.push(v-usD[i])}if(cur[K.length-1]==null&&d.length)cur[K.length-1]=base+avg(d);
+  const mx=avg(Kf),my=avg(Kf.map(y=>cur[K.indexOf(y)])),b=Kf.reduce((p,y)=>p+(y-mx)*(cur[K.indexOf(y)]-my),0)/Kf.reduce((p,y)=>p+(y-mx)**2,0);
+  const ci=cur.map((v,j)=>v),srt=ci.map((v,j)=>[v,j]).filter(q=>q[0]!=null).sort((p,q)=>Math.abs(q[0]-base)-Math.abs(p[0]-base)).map(q=>q[1]).filter(j=>j>0).reduce((s,j)=>(s.length<6&&s.every(k=>Math.abs(k-j)>1)?s.concat(j):s),[]);
+  o={title:'Years · '+K[0]+'–'+cy,sub:`Yearly average vs ${past[0]}–${past[past.length-1]} · white dashes = trend · ${cy} so far estimated`,grey:[K.map(y=>my+b*(y-mx))],trend:true,cur,usual:K.map(()=>base),lab:j=>srt.includes(j),fs:9.5,r:2.6,
+   big:sg(b*10)+'°<small> /10 yr</small>',xl:K.map((y,j)=>[j,y===K[0]||y===cy?String(y):"'"+String(y).slice(2),y===cy?'end':y===K[0]?'start':'middle']).filter(q=>(K[q[0]]%5===0&&K[q[0]]<cy-2)||q[0]===K.length-1||q[0]===0)};
+ }
+ const n=o.cur.length,m={l:32,r:12,t:16,b:20},iw=W-m.l-m.r,ih=H-m.t-m.b,all=o.cur.concat(o.usual,...o.grey).filter(v=>v!=null),st=TRV==='y'?1:5,lo=Math.floor((Math.min(...all)-.3)/st)*st,hi=Math.ceil((Math.max(...all)+.3)/st)*st;
+ const x=i=>m.l+i/(n-1)*iw,y=v=>m.t+ih-(v-lo)/(hi-lo)*ih;let g='';
+ for(let v=lo;v<=hi+1e-9;v+=st)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#2b2b30"/><text x="${m.l-5}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#a9a9b0">${Math.round(v)}°</text>`;
+ const path=a=>{let d='',pen=false;a.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1);pen=true});return d};
+ o.grey.forEach(a=>g+=o.trend?`<path d="${path(a)}" fill="none" stroke="#fff" stroke-width="1.8" stroke-dasharray="6 4"/>`:`<path d="${path(a)}" fill="none" stroke="#6b6b75" stroke-width=".7" stroke-opacity=".6"/>`);
+ const I=o.cur.map((v,i)=>v==null||o.usual[i]==null?-1:i).filter(i=>i>=0);
+ if(I.length>1){let a='',u='';I.forEach((i,k)=>a+=(k?'L':'M')+x(i).toFixed(1)+','+y(o.cur[i]).toFixed(1));I.slice().reverse().forEach(i=>u+='L'+x(i).toFixed(1)+','+y(o.usual[i]).toFixed(1));
+  let ua='M'+x(I[0])+','+m.t,ub='M'+x(I[0])+','+(m.t+ih);I.forEach(i=>{const q=x(i).toFixed(1)+','+y(o.usual[i]).toFixed(1);ua+='L'+q;ub+='L'+q});ua+='L'+x(I[I.length-1])+','+m.t+'Z';ub+='L'+x(I[I.length-1])+','+(m.t+ih)+'Z';
+  g+=`<clipPath id="trA"><path d="${ua}"/></clipPath><clipPath id="trB"><path d="${ub}"/></clipPath><path d="${a+u}Z" fill="#ff6b5a" fill-opacity=".45" clip-path="url(#trA)"/><path d="${a+u}Z" fill="#5aa9ff" fill-opacity=".45" clip-path="url(#trB)"/>`}
+ g+=`<path d="${path(o.usual)}" fill="none" stroke="#f0c165" stroke-width="2" stroke-dasharray="5 3"/><path d="${path(o.cur)}" fill="none" stroke="#000" stroke-width="5" stroke-linejoin="round"/><path d="${path(o.cur)}" fill="none" stroke="#ff9f43" stroke-width="2.6" stroke-linejoin="round"/>`;
+ const fs=o.fs||10;I.forEach(i=>{const c=o.cur[i],u=o.usual[i],dv=c-u;g+=`<circle cx="${x(i)}" cy="${y(c)}" r="${o.r||3}" fill="#ff9f43"/>`;if(o.lab(i))g+=`<text x="${x(i)}" y="${dv>=0?y(Math.max(c,u))-7:y(Math.min(c,u))+fs+4}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${dv>=0?'#ff8a7a':'#7fbaff'}">${sg(dv)}</text>`});
+ o.xl.forEach(([i,t,anc])=>g+=`<text x="${x(i)}" y="${H-5}" text-anchor="${anc||'middle'}" font-size="11" fill="#a9a9b0">${t}</text>`);
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+ const a=avg(I.map(i=>o.cur[i]-o.usual[i]));
+ $('sdTHead').innerHTML=`<div class="tt"><b>${o.title}</b><span class="${(o.big?1:a)>=0?'w':'c'}">${o.big||sg(a)+'°'}</span></div><div class="ts">${o.sub}</div>`}
+function drawDetail(){if(!det||$('sdet').hidden)return;$('sdet').classList.toggle('cold',!!det.chill);$('sdAbout').textContent=$('sdet').classList.contains('showwhen')?'Hide':(det.chill?'About this model':'Details');drawYears();drawTrend();if(det.chill)return drawChill();const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=box.clientHeight,P=det.pts,l=det.l;
  if(!W||!H)return;if(P.length<(det.dots?1:2)){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No readings in this range</text>`;return}
  const m={l:46,r:16,t:14,b:(l.k==='vwc'&&IRR.length?46:28)},iw=W-m.l-m.r,ih=H-m.t-m.b,ref=REF[l.k]||{};
  let lo=Math.min(...P.map(p=>p.v)),hi=Math.max(...P.map(p=>p.v));if(det.pts2&&det.pts2.length){lo=Math.min(lo,...det.pts2.map(p=>p.v));hi=Math.max(hi,...det.pts2.map(p=>p.v))}if(ref.band){lo=Math.min(lo,ref.band[0]);hi=Math.max(hi,ref.band[1])}if(ref.line){lo=Math.min(lo,ref.line[0]);hi=Math.max(hi,ref.line[0])}if(ref.wp)lo=Math.min(lo,ref.wp[0]);if(ref.hl)ref.hl.forEach(h=>{lo=Math.min(lo,h[0]);hi=Math.max(hi,h[0])});
@@ -994,6 +1038,7 @@ function rdLine(t){if(!t)return'';const d=new Date(t);if(isNaN(d))return t;const
 setInterval(()=>document.querySelectorAll('.rdg').forEach(e=>e.textContent=rdLine(e.dataset.t)),60e3);
 $('glassBtn')&&(()=>{const b=$('glassBtn'),p=$('glassPop'),r=$('glassR'),set=v=>{document.body.style.setProperty('--ba',v/100);b.classList.toggle('on',v<100);try{localStorage.setItem('kerem-boxes-v1',v)}catch(e){}};let v=100;try{const s=localStorage.getItem('kerem-boxes-v1');if(s!==null&&!isNaN(+s))v=+s;else if(localStorage.getItem('kerem-clear-v1')==='1')v=0}catch(e){}r.value=v;set(v);r.oninput=()=>set(+r.value);b.onclick=()=>{p.hidden=!p.hidden};document.addEventListener('pointerdown',e=>{if(!p.hidden&&!p.contains(e.target)&&!b.contains(e.target))p.hidden=true},true)})();
 // cold units page fits one phone screen (owner, 2026-12-09): the model text hides behind "About this model"
+$('sdTSeg')&&($('sdTSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;TRV=b.dataset.v;drawTrend()});
 $('sdAbout')&&($('sdAbout').onclick=()=>{const s=$('sdet'),o=s.classList.toggle('showwhen');$('sdAbout').setAttribute('aria-expanded',String(o));$('sdAbout').textContent=o?'Hide':(det&&det.chill?'About this model':'Details');drawDetail()});
 // live pill around the camera island (website only): values from the latest reading
 function updPill(){const p=$('islandPill');if(!p||!SD||!SD.latest)return;const L=SD.latest,n=v=>typeof v==='number'&&isFinite(v);p.querySelector('.pv').textContent=n(L.vwc)?Math.round(L.vwc)+'%':'';p.querySelector('.pt').textContent=n(L.air)?Math.round(L.air)+'°':''}

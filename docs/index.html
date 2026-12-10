@@ -846,12 +846,12 @@ function drawTrend(){const box=$('sdTrend');if(!box)return;const on=!!(det&&det.
  const usD=[];for(let i=0;i<365;i++)usD.push(avg(past.map(y=>dm(y,i)).filter(v=>v!=null)));
  let o;
  if(TRV==='d'){const I=[];for(let k=29;k>=0;k--){const i=e-k;I.push(i<0?{i:i+365,b:1}:{i,b:0})}
-  const val=(y,q)=>dm(y-q.b,q.i),grey=past.filter(y=>y>ys[0]).map(y=>I.map(q=>val(y,q))),usual=I.map((q,k)=>avg(grey.map(a=>a[k]).filter(v=>v!=null))),cur=I.map(q=>val(cy,q));
+  const val=(y,q)=>dm(y-q.b,q.i),grey=past.map(y=>I.map(q=>val(y,q))),usual=I.map((q,k)=>avg(grey.map(a=>a[k]).filter(v=>v!=null))),cur=I.map(q=>val(cy,q));
   const n=cur.filter(v=>v!=null).length,w=cur.filter((v,k)=>v!=null&&v>usual[k]).length;
-  o={title:'Days · last 30',sub:`${w} days warmer than usual, ${n-w} colder · grey = the same dates in each year`,grey,cur,usual,lab:k=>(29-k)%3===0,fs:9.5,r:2.4,xl:I.map((q,k)=>[k,dl(q.i),k===29?'end':'middle']).filter((_,k)=>(29-k)%7===0&&k>2)};
+  o={title:'Days · 30 to '+dl(e),sub:`${w} days warmer than usual, ${n-w} colder · grey = the same dates in each year`,grey,cur,usual,lab:k=>(29-k)%3===0,fs:9.5,r:2.4,xl:I.map((q,k)=>[k,dl(q.i),k===29?'end':'middle']).filter((_,k)=>(29-k)%7===0||k===0).map(q=>q[0]===0?[0,q[1],'start']:q).filter((q,j,a)=>!(q[0]===0&&a[1]&&a[1][0]<5))};
  }else if(TRV==='m'){const mean=(y,m)=>{const v=[];for(let i=ST[m];i<(ST[m+1]||365);i++){const q=dm(y,i);if(q!=null)v.push(q)}return v.length>=20?avg(v):null};
   const grey=past.map(y=>MN.map((_,m)=>mean(y,m))),usual=MN.map((_,m)=>avg(grey.map(a=>a[m]).filter(v=>v!=null))),cur=MN.map((_,m)=>mean(cy,m));
-  o={title:'Months · '+cy,sub:'Monthly average · grey = each year '+past[0]+'–'+past[past.length-1],grey,cur,usual,lab:()=>true,xl:MN.map((s,m)=>[m,s[0]])};
+  o={title:'Months · '+cy,sub:'Monthly average · grey = each year '+past[0]+'–'+past[past.length-1]+' · station data to '+dl(e),grey,cur,usual,lab:()=>true,xl:MN.map((s,m)=>[m,s[0]])};
  }else{const full=y=>{let n=0;for(let i=0;i<365;i++)if(dm(y,i)!=null)n++;return n>=330&&dm(y,361)!=null};
   const ya=y=>avg([...Array(365)].map((_,i)=>dm(y,i)).filter(v=>v!=null));
   const K=ys,cur=K.map(y=>full(y)?ya(y):null),Kf=K.filter((y,j)=>cur[j]!=null),base=avg(Kf.filter(y=>y<cy).map(y=>cur[K.indexOf(y)]));

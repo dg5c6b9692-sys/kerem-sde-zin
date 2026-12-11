@@ -716,6 +716,8 @@ function nice(lo,hi,n){const span=hi-lo||Math.abs(hi)||1,raw=span/n,p=10**Math.f
 // lab ECe is at 25 °C, but this sensor's EC is not temperature-compensated (it rises about 2.4 %/°C with the soil's daily warming, checked 2026-12-05),
 // so ECe is brought to 25 °C with the soil temperature: f(T) = 0.4470 + 1.4034 e^(-T/26.815) (Sheets & Hendrickx 1995; 1 at 25 °C, about 2 %/°C)
 const THS=46,tf25=T=>0.4470+1.4034*Math.exp(-T/26.815),ece=r=>r[5]!=null&&r[3]!=null&&r[3]>5&&r[4]!=null?r[5]*r[3]/THS*tf25(r[4]):null;
+// apricot salinity limit as pore EC (owner, 2026-12-11): ECe threshold 1.6 dS/m (Maas; UC ANR 8066 rates apricot Sensitive) turned into the sensor's raw pore EC with the same formula: ECp = 1.6 x THS / VWC / tf25(soil). It rises as the soil dries and in cool soil reads lower.
+const APR_ECE=1.6,apl=r=>r[3]!=null&&r[3]>5&&r[4]!=null?APR_ECE*THS/r[3]/tf25(r[4]):null;
 // sensor.json columns 6 light (PAR, µmol/m²/s) and 7 battery (V), days also 8 DLI (mol/m²/day), from sensor_build.sh (2026-12-05; older files lack them).
 // Derived here: column 10 = ECe at 25 °C and column 11 = the day's DLI (on every hour of that day), plus latest.ece and latest.dli (today so far),
 // so ECe and DLI have their own rows, graphs and tables in Data & graphs (owner, 2026-12-05)
@@ -731,6 +733,7 @@ function openDetail(l){det={l,h:det&&det.l===l?det.h:168};$('sdet').hidden=false
  det.pts=det.daily?SD.days.map(r=>({t:new Date(+r[0].slice(0,4),+r[0].slice(5,7)-1,+r[0].slice(8,10),12).getTime(),v:r[l.i]})).filter(p=>p.v!==null)
   :SD.hours.map(r=>({t:hDate(r[0]).getTime(),v:r[l.i]})).filter(p=>(det.h===0||p.t>=from)&&p.v!==null);
  det.pts2=l.k!=='ec'?null:(det.daily?SD.days.map(r=>({t:new Date(+r[0].slice(0,4),+r[0].slice(5,7)-1,+r[0].slice(8,10),12).getTime(),v:ece(r)})):SD.hours.map(r=>({t:hDate(r[0]).getTime(),v:ece(r)}))).filter(p=>p.v!==null&&(det.daily||det.h===0||p.t>=from));
+ det.pts3=l.k!=='ec'?null:(det.daily?SD.days.map(r=>({t:new Date(+r[0].slice(0,4),+r[0].slice(5,7)-1,+r[0].slice(8,10),12).getTime(),v:apl(r)})):SD.hours.map(r=>({t:hDate(r[0]).getTime(),v:apl(r)}))).filter(p=>p.v!==null&&(det.daily||det.h===0||p.t>=from));
  const P=det.pts,f=v=>`${v.toFixed(l.d)} ${l.u}`,stats=$('sdStats');stats.replaceChildren();
  if(P.length){const mn=P.reduce((a,b)=>b.v<a.v?b:a),mx=P.reduce((a,b)=>b.v>a.v?b:a),avg=P.reduce((s,p)=>s+p.v,0)/P.length,ch=P[P.length-1].v-P[0].v;
   const when=t=>det.daily?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),dl=det.daily?' daily average':'';
@@ -835,7 +838,7 @@ function drawYears(){const box=$('sdYears');if(!box)return;const on=!!(det&&det.
 function drawDetail(){if(!det||$('sdet').hidden)return;$('sdet').classList.toggle('cold',!!det.chill);$('sdAbout').textContent=$('sdet').classList.contains('showwhen')?'Hide':(det.chill?'About this model':'Details');drawYears();if(det.chill)return drawChill();const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=box.clientHeight,P=det.pts,l=det.l;
  if(!W||!H)return;if(P.length<(det.dots?1:2)){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No readings in this range</text>`;return}
  const m={l:46,r:16,t:14,b:(l.k==='vwc'&&IRR.length?46:28)},iw=W-m.l-m.r,ih=H-m.t-m.b,ref=REF[l.k]||{};
- let lo=Math.min(...P.map(p=>p.v)),hi=Math.max(...P.map(p=>p.v));if(det.pts2&&det.pts2.length){lo=Math.min(lo,...det.pts2.map(p=>p.v));hi=Math.max(hi,...det.pts2.map(p=>p.v))}if(ref.band){lo=Math.min(lo,ref.band[0]);hi=Math.max(hi,ref.band[1])}if(ref.line){lo=Math.min(lo,ref.line[0]);hi=Math.max(hi,ref.line[0])}if(ref.wp)lo=Math.min(lo,ref.wp[0]);if(ref.hl)ref.hl.forEach(h=>{lo=Math.min(lo,h[0]);hi=Math.max(hi,h[0])});
+ let lo=Math.min(...P.map(p=>p.v)),hi=Math.max(...P.map(p=>p.v));if(det.pts2&&det.pts2.length){lo=Math.min(lo,...det.pts2.map(p=>p.v));hi=Math.max(hi,...det.pts2.map(p=>p.v))}if(det.pts3&&det.pts3.length){lo=Math.min(lo,...det.pts3.map(p=>p.v));hi=Math.max(hi,...det.pts3.map(p=>p.v))}if(ref.band){lo=Math.min(lo,ref.band[0]);hi=Math.max(hi,ref.band[1])}if(ref.line){lo=Math.min(lo,ref.line[0]);hi=Math.max(hi,ref.line[0])}if(ref.wp)lo=Math.min(lo,ref.wp[0]);if(ref.hl)ref.hl.forEach(h=>{lo=Math.min(lo,h[0]);hi=Math.max(hi,h[0])});
   // fixed scales (owner, 2026-12-09): air temperature 0–35 °C, soil temperature 10–30 °C, ticks every 5; nice() takes over only if a reading falls outside
   const FIX={air:[0,35,5],soil:[10,30,5]}[l.k];if(FIX){lo=Math.min(lo,FIX[0]);hi=Math.max(hi,FIX[1])}
  const Y=(FIX&&lo===FIX[0]&&hi===FIX[1])?{lo:FIX[0],hi:FIX[1],st:FIX[2]}:nice(lo,hi,H<260?4:5),t0=det.x0??P[0].t,t1=det.x1??P[P.length-1].t,x=t=>m.l+(t-t0)/((t1-t0)||1)*iw,y=v=>m.t+ih-(v-Y.lo)/((Y.hi-Y.lo)||1)*ih;
@@ -865,6 +868,7 @@ function drawDetail(){if(!det||$('sdet').hidden)return;$('sdet').classList.toggl
 
  if(det.pts2&&det.pts2.length){let d2='';det.pts2.forEach((p,i,A)=>{d2+=(i&&p.t-A[i-1].t<=(det.gap||3*3600e3)?'L':'M')+x(p.t).toFixed(1)+' '+y(p.v).toFixed(1)});const q=det.pts2[det.pts2.length-1];
   g+=`<path d="${d2}" fill="none" stroke="${det.p2col||'#ffd84a'}" stroke-width="2" stroke-dasharray="${det.p2col?'none':'6 3'}" stroke-linejoin="round"/>`+(det.p2lab?'':`<text x="${W-m.r-6}" y="${(y(q.v)-8).toFixed(1)}" text-anchor="end" style="fill:#ffe58a">ECe (estimated)</text>`)}
+ if(det.pts3&&det.pts3.length){let d3='';det.pts3.forEach((p,i,A)=>{d3+=(i&&p.t-A[i-1].t<=(det.gap||3*3600e3)?'L':'M')+x(p.t).toFixed(1)+' '+y(p.v).toFixed(1)});const q=det.pts3[det.pts3.length-1];g+=`<path d="${d3}" fill="none" stroke="#ff6b5a" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/><text x="${m.l+6}" y="${(y(det.pts3[0].v)-7).toFixed(1)}" style="fill:#ff8a7a;font-weight:700">apricot limit (ECe 1.6)</text>`}
  // manual readings: a dot per reading and a name at each line's last point
  if(det.dots)[[P,l.col,det.p1lab],[det.pts2||[],det.p2col,det.p2lab]].forEach(([A,c,lb])=>{A.forEach(p=>{g+=`<circle cx="${x(p.t).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4" fill="${c}" stroke="#12191f" stroke-width="1.5"/>`});const q=A[A.length-1];if(q&&lb)g+=`<text x="${(x(q.t)-9).toFixed(1)}" y="${(y(q.v)+4).toFixed(1)}" text-anchor="end" style="fill:${c}">${lb}</text>`});
  g+=`<line id="sdCross" y1="${m.t}" y2="${m.t+ih}" stroke="#e9eef2" stroke-width="1" visibility="hidden"/><circle id="sdDot" r="4.5" fill="${l.col}" stroke="#12191f" stroke-width="2" visibility="hidden"/>`;
@@ -872,7 +876,7 @@ function drawDetail(){if(!det||$('sdet').hidden)return;$('sdet').classList.toggl
  const hitR=$('sdHit'),cr=$('sdCross'),dot=$('sdDot'),tipE=$('sdTip');
  const mv=e=>{const r=svg.getBoundingClientRect(),px=e.clientX-r.left,t=t0+(px-m.l)/iw*(t1-t0);let b=P[0];for(const p of P)if(Math.abs(p.t-t)<Math.abs(b.t-t))b=p;
   const X=x(b.t),Yv=y(b.v);cr.setAttribute('x1',X);cr.setAttribute('x2',X);cr.setAttribute('visibility','visible');dot.setAttribute('cx',X);dot.setAttribute('cy',Yv);dot.setAttribute('visibility','visible');
-  tipE.textContent=`${det.daily?new Date(b.t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):new Date(b.t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${b.v.toFixed(l.d)} ${l.u}${b.day!=null?` (that day ${b.day>=0?'+':''}${b.day.toFixed(l.d)})`:''}`;if(det.pts2&&!det.p2lab){const q=det.pts2.find(p=>p.t===b.t);if(q)tipE.textContent+=` · ECe ≈ ${q.v.toFixed(2)}`}if(b.tip)tipE.textContent=b.tip;tipE.hidden=false;
+  tipE.textContent=`${det.daily?new Date(b.t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):new Date(b.t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${b.v.toFixed(l.d)} ${l.u}${b.day!=null?` (that day ${b.day>=0?'+':''}${b.day.toFixed(l.d)})`:''}`;if(det.pts2&&!det.p2lab){const q=det.pts2.find(p=>p.t===b.t);if(q)tipE.textContent+=` · ECe ≈ ${q.v.toFixed(2)}`}if(det.pts3){const q=det.pts3.find(p=>p.t===b.t);if(q)tipE.textContent+=` · apricot limit ${q.v.toFixed(2)}`}if(b.tip)tipE.textContent=b.tip;tipE.hidden=false;
   const tw=tipE.offsetWidth;tipE.style.transform=`translate(${Math.round(Math.min(Math.max(X-tw/2,0),W-tw))}px,${Math.round(Math.max(0,Yv-44))}px)`};
  const out=()=>{cr.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden');tipE.hidden=true};
  hitR.addEventListener('pointermove',mv);hitR.addEventListener('pointerdown',mv);hitR.addEventListener('pointerleave',out)}

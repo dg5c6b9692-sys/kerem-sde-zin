@@ -865,6 +865,7 @@ function drawDetail(){if(!det||$('sdet').hidden)return;$('sdet').classList.toggl
 
  if(det.pts2&&det.pts2.length){let d2='';det.pts2.forEach((p,i,A)=>{d2+=(i&&p.t-A[i-1].t<=(det.gap||3*3600e3)?'L':'M')+x(p.t).toFixed(1)+' '+y(p.v).toFixed(1)});const q=det.pts2[det.pts2.length-1];
   g+=`<path d="${d2}" fill="none" stroke="${det.p2col||'#ffd84a'}" stroke-width="2" stroke-dasharray="${det.p2col?'none':'6 3'}" stroke-linejoin="round"/>`+(det.p2lab?'':`<text x="${W-m.r-6}" y="${(y(q.v)-8).toFixed(1)}" text-anchor="end" style="fill:#ffe58a">ECe (estimated)</text>`)}
+ if(l.k==='ec'&&P.length){const q=P[P.length-1];g+=`<text x="${W-m.r-6}" y="${(y(q.v)-8).toFixed(1)}" text-anchor="end" style="fill:${l.col};font-weight:700;stroke:#0b0b0d;stroke-width:4px;paint-order:stroke">ECp sensor</text>`}
  // manual readings: a dot per reading and a name at each line's last point
  if(det.dots)[[P,l.col,det.p1lab],[det.pts2||[],det.p2col,det.p2lab]].forEach(([A,c,lb])=>{A.forEach(p=>{g+=`<circle cx="${x(p.t).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4" fill="${c}" stroke="#12191f" stroke-width="1.5"/>`});const q=A[A.length-1];if(q&&lb)g+=`<text x="${(x(q.t)-9).toFixed(1)}" y="${(y(q.v)+4).toFixed(1)}" text-anchor="end" style="fill:${c}">${lb}</text>`});
  g+=`<line id="sdCross" y1="${m.t}" y2="${m.t+ih}" stroke="#e9eef2" stroke-width="1" visibility="hidden"/><circle id="sdDot" r="4.5" fill="${l.col}" stroke="#12191f" stroke-width="2" visibility="hidden"/>`;

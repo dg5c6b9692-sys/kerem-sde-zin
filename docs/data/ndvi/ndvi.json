@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-09T15:44:57Z",
+  "updated": "2026-12-12T09:41:31Z",
   "source": "Sentinel-2 L2A (ESA Copernicus) via Microsoft Planetary Computer",
   "bbox": [
     34.8012,
@@ -121,8 +121,8 @@
       ]
     }
   ],
-  "checked": 207,
-  "cloudy": 17,
+  "checked": 209,
+  "cloudy": 18,
   "passes": [
     {
       "date": "2024-08-02",

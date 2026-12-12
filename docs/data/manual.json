@@ -1,3 +1,5 @@
-{"built":"2026-12-09T17:44","sensor_ahead_min":0,"pair_min":40,"readings":[
+{"built":"2026-12-12T11:41","sensor_ahead_min":0,"pair_min":40,"readings":[
 {"t":"2026-12-05T16:00","kind":"tens","depth":20,"v":14,"u":"kPa","photo":"poentsiometer/5-12-26 1600 20CM.jpeg","note":"dial read from the photo by Claude","tdr":{"vwc":16.80,"soil":15.71,"ec":2.412,"air":13.89,"n":8}},
-{"t":"2026-12-05T16:00","kind":"tens","depth":40,"v":45,"u":"kPa","photo":"poentsiometer/5-12-26 1600 40CM.jpeg","note":"dial read from the photo by Claude","tdr":{"vwc":16.80,"soil":15.71,"ec":2.412,"air":13.89,"n":8}}]}
+{"t":"2026-12-05T16:00","kind":"tens","depth":40,"v":45,"u":"kPa","photo":"poentsiometer/5-12-26 1600 40CM.jpeg","note":"dial read from the photo by Claude","tdr":{"vwc":16.80,"soil":15.71,"ec":2.412,"air":13.89,"n":8}},
+{"t":"2026-12-11T13:10","kind":"tens","depth":20,"v":19,"u":"kPa","photo":"poentsiometer/11-12-26 1310 20CM.jpeg","note":"dial read from the photo by Claude","tdr":{"vwc":20.28,"soil":13.14,"ec":2.313,"air":20.62,"n":8}},
+{"t":"2026-12-11T13:10","kind":"tens","depth":40,"v":21,"u":"kPa","photo":"poentsiometer/11-12-26 1310 40CM.jpeg","note":"dial read from the photo by Claude","tdr":{"vwc":20.28,"soil":13.14,"ec":2.313,"air":20.62,"n":8}}]}

@@ -834,16 +834,22 @@ function drawYears(){const box=$('sdYears');if(!box)return;const on=!!(det&&det.
  $('sdYKey').innerHTML=`${key} · <b style="color:#ff9f43">${cy}</b> · <span style="color:${col(y0)}">${y0}</span> → <span style="color:${col(y1)}">${y1}</span>`}
 
 
-// two-finger zoom on the graphs (owner, 2026-12-12: "make the air temp page zoom in with 2 fingers"): pinch zooms the time axis around the fingers, moving both fingers pans, "reset zoom" or a range button goes back; on a computer a trackpad pinch (ctrl + wheel) does the same. Window in det.zx0/zx1, extents in det._z (set by drawDetail)
-(()=>{const sv=$('sdSvg');if(!sv)return;const pts=new Map();let st=null,raf=0;const rd=()=>{raf=0;drawDetail()};
- const setWin=(z,s,w)=>{const full=z.f1-z.f0,minW=Math.min(full,det.daily?7*864e5:3*3600e3);w=Math.max(minW,Math.min(full,w));s=Math.max(z.f0,Math.min(z.f1-w,s));if(w>=full-1){det.zx0=det.zx1=null}else{det.zx0=s;det.zx1=s+w}if(!raf)raf=requestAnimationFrame(rd)};
- const begin=()=>{const z=det&&det._z;if(!z||pts.size<2){st=null;return}const [a,b]=[...pts.values()],r=sv.getBoundingClientRect();st={d:Math.max(20,Math.abs(a.x-b.x)),mx:(a.x+b.x)/2-r.left,t0:z.t0,t1:z.t1}};
- sv.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX});if(pts.size>=2){begin();e.stopPropagation();const tp=$('sdTip');if(tp)tp.hidden=true;['sdCross','sdDot'].forEach(k=>{const n=$(k);if(n)n.setAttribute('visibility','hidden')})}},true);
- sv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.get(e.pointerId).x=e.clientX;if(pts.size<2||!st)return;e.stopPropagation();const z=det&&det._z;if(!z)return;const [a,b]=[...pts.values()],r=sv.getBoundingClientRect(),d=Math.max(20,Math.abs(a.x-b.x)),mx=(a.x+b.x)/2-r.left,tc=st.t0+(st.mx-z.l)/z.iw*(st.t1-st.t0),w=(st.t1-st.t0)*st.d/d;setWin(z,tc-(mx-z.l)/z.iw*w,w)},true);
- const up=e=>{pts.delete(e.pointerId);begin()};sv.addEventListener('pointerup',up,true);sv.addEventListener('pointercancel',up,true);
- sv.addEventListener('wheel',e=>{if(!e.ctrlKey)return;const z=det&&det._z;if(!z)return;e.preventDefault();const r=sv.getBoundingClientRect(),mx=e.clientX-r.left,tc=z.t0+(mx-z.l)/z.iw*(z.t1-z.t0),w=(z.t1-z.t0)*Math.exp(e.deltaY*.01);setWin(z,tc-(mx-z.l)/z.iw*w,w)},{passive:false});
+// graph zoom, iPad style (owner, 2026-12-12: "make it as regular iPad movement: 2 fingers to enlarge and 1 finger to move around"): two fingers pinch-zoom the time axis, one finger drags it when zoomed (a tap still shows the data box); while fingers move only a CSS transform runs (smooth), the graph is redrawn sharp when they lift. Window det.zx0/zx1, extents det._z (set by drawDetail); "reset zoom" or a range button goes back; ctrl + wheel (trackpad pinch) on a computer
+(()=>{const sv=$('sdSvg');if(!sv)return;if(sv.parentNode)sv.parentNode.style.overflow='hidden';const pts=new Map();let st=null,pend=null,wt=0;
+ const lim=(z,s,w)=>{const full=z.f1-z.f0,minW=Math.min(full,det.daily?7*864e5:3*3600e3);w=Math.max(minW,Math.min(full,w));s=Math.max(z.f0,Math.min(z.f1-w,s));return{s,w}};
+ const show=(z,p)=>{const k=(z.t1-z.t0)/p.w,tx=z.l*(1-k)+(z.t0-p.s)/p.w*z.iw;sv.style.transformOrigin='0 0';sv.style.transform=`translateX(${tx.toFixed(1)}px) scaleX(${k.toFixed(4)})`;pend=p};
+ const commit=()=>{sv.style.transform='';if(!pend)return;const z=det&&det._z,p=pend;pend=null;if(!z)return;if(p.w>=z.f1-z.f0-1){det.zx0=det.zx1=null}else{det.zx0=p.s;det.zx1=p.s+p.w}drawDetail()};
+ const hideTip=()=>{const tp=$('sdTip');if(tp)tp.hidden=true;['sdCross','sdDot'].forEach(k=>{const n=$(k);if(n)n.setAttribute('visibility','hidden')})};
+ const begin=()=>{const z=det&&det._z;st=null;if(!z)return;const r=(sv.parentNode||sv).getBoundingClientRect(),v=[...pts.values()],cur=pend||{s:z.t0,w:z.t1-z.t0};
+  if(v.length>=2)st={two:1,d:Math.max(20,Math.abs(v[0].x-v[1].x)),mx:(v[0].x+v[1].x)/2-r.left,s:cur.s,w:cur.w};
+  else if(v.length===1&&(det.zx0!=null||pend))st={one:1,x:v[0].x,s:cur.s,w:cur.w,moved:false}};
+ sv.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX});begin();if(pts.size>=2){e.stopPropagation();hideTip()}},true);
+ sv.addEventListener('pointermove',e=>{const q=pts.get(e.pointerId);if(!q||!st)return;q.x=e.clientX;const z=det&&det._z;if(!z)return;const r=(sv.parentNode||sv).getBoundingClientRect(),v=[...pts.values()];
+  if(st.two&&v.length>=2){e.stopPropagation();const d=Math.max(20,Math.abs(v[0].x-v[1].x)),mx=(v[0].x+v[1].x)/2-r.left,tc=st.s+(st.mx-z.l)/z.iw*st.w,w=st.w*st.d/d;show(z,lim(z,tc-(mx-z.l)/z.iw*w,w))}
+  else if(st.one){const dx=e.clientX-st.x;if(!st.moved&&Math.abs(dx)<6)return;st.moved=true;e.stopPropagation();hideTip();show(z,lim(z,st.s-dx/z.iw*st.w,st.w))}},true);
+ const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(!pts.size){st=null;commit()}else begin()};sv.addEventListener('pointerup',up,true);sv.addEventListener('pointercancel',up,true);
+ sv.addEventListener('wheel',e=>{if(!e.ctrlKey)return;const z=det&&det._z;if(!z)return;e.preventDefault();const r=(sv.parentNode||sv).getBoundingClientRect(),mx=e.clientX-r.left,cur=pend||{s:z.t0,w:z.t1-z.t0},tc=cur.s+(mx-z.l)/z.iw*cur.w,w=cur.w*Math.exp(e.deltaY*.01);show(z,lim(z,tc-(mx-z.l)/z.iw*w,w));clearTimeout(wt);wt=setTimeout(commit,180)},{passive:false});
 })();
-
 function drawDetail(){if(!det||$('sdet').hidden)return;$('sdet').classList.toggle('cold',!!det.chill);$('sdAbout').textContent=$('sdet').classList.contains('showwhen')?'Hide':(det.chill?'About this model':'Details');drawYears();if(det.chill)return drawChill();const svg=$('sdSvg'),box=$('sdChart'),W=box.clientWidth,H=box.clientHeight,P=det.pts,l=det.l;
  if(!W||!H)return;if(P.length<(det.dots?1:2)){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No readings in this range</text>`;return}
  const m={l:46,r:16,t:14,b:(l.k==='vwc'&&IRR.length?46:28)},iw=W-m.l-m.r,ih=H-m.t-m.b,ref=REF[l.k]||{};

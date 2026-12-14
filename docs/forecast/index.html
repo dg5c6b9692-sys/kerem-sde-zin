@@ -124,10 +124,10 @@ const $=s=>document.querySelector(s);
 new ResizeObserver(()=>document.documentElement.style.setProperty("--hh",document.querySelector("header").offsetHeight+"px")).observe(document.querySelector("header"));
 const SITE=/github\.io$/.test(location.hostname);if(SITE)$("#back").hidden=false;
 const VARS={t:{n:'Temperature',u:'°C',lo:0,hi:32,sp:6,f:1},p:{n:'Rain, 6 h',u:'mm',lo:0,hi:15,sp:8,f:1},w:{n:'Wind',u:'km/h',lo:0,hi:45,sp:20,f:0},h:{n:'Humidity',u:'%',lo:0,hi:100,sp:40,f:0}};
-const SRC=[['ims','IMS'],['ifs','ECMWF IFS'],['icon','DWD ICON'],['gfs','NOAA GFS'],['avg','Models average'],['spr','Where models disagree']];
-const SH={ims:"IMS",ifs:"IFS",icon:"ICON",gfs:"GFS",avg:"Average",spr:"Disagree"};
-const COL={ims:'#ff7a1a',ifs:'#4fb3e8',icon:'#7be08a',gfs:'#d9a4ff'};
-const NAME={ims:'IMS forecast',ifs:'ECMWF IFS',icon:'DWD ICON',gfs:'NOAA GFS'};
+const SRC=[['ims','IMS'],['cos','IMS COSMO'],['ifs','ECMWF IFS'],['icon','DWD ICON'],['gfs','NOAA GFS'],['avg','Models average'],['spr','Where models disagree']];
+const SH={ims:"IMS",cos:"COSMO",ifs:"IFS",icon:"ICON",gfs:"GFS",avg:"Average",spr:"Disagree"};
+const COL={ims:'#ff7a1a',cos:'#ffd23f',ifs:'#4fb3e8',icon:'#7be08a',gfs:'#d9a4ff'};
+const NAME={ims:'IMS forecast',cos:'IMS COSMO',ifs:'ECMWF IFS',icon:'DWD ICON',gfs:'NOAA GFS'};
 const RAMP={
  t:[[0,'#283b9c'],[.18,'#2f86d6'],[.36,'#3fc1b0'],[.52,'#a9de5b'],[.66,'#f7d63c'],[.82,'#f2892b'],[1,'#c4243c']],
  p:[[0,'#9fd8ff'],[.15,'#4fa7f2'],[.4,'#2457d6'],[.7,'#7a2fc4'],[1,'#d02f9c']],
@@ -163,7 +163,7 @@ const cache=new Map();
 function field(s,k,ti){const key=s+k+ti;if(cache.has(key))return cache.get(key);let f;
  const comb=M=>{const A=['ifs','icon','gfs'].map(m=>M[m][k][ti]);return A[0].map((_,i)=>{const v=A.map(a=>a[i]);if(k==='d'||v.some(x=>x==null))return null;return s==='avg'?(v[0]+v[1]+v[2])/3:Math.max(...v)-Math.min(...v)})};
  if(s==='avg'||s==='spr')f={grid:comb(D.models),grid2:D.outer?comb(D.outer.models):null};
- else if(s==='ims')f=imsField(k,ti);else f={grid:D.models[s][k][ti],grid2:D.outer?D.outer.models[s][k][ti]:null};
+ else if(s==='cos')f=cosField(ti);else if(s==='ims')f=imsField(k,ti);else f={grid:D.models[s][k][ti],grid2:D.outer?D.outer.models[s][k][ti]:null};
  cache.set(key,f);return f}
 /* IMS: inverse-distance interpolation of the 175 places onto a 0.05 degree grid; temperature moved to sea level (6.5 C/km) and back to the ground height */
 const FG={lat0:29.5,lon0:34.25,step:.05,ny:77,nx:34};
@@ -176,7 +176,11 @@ function imsField(k,ti){const P=D.ims.pts,V=D.ims[k][ti],out=new Float32Array(FG
   out[j*FG.nx+i]=dir?(Math.atan2(sv,su)*180/Math.PI+360)%360:(sv/sw-(lapse?.0065*Math.max(0,e):0));dist[j*FG.nx+i]=dmin}
  return{fine:out,dist}}
 function fineVal(f,lat,lon,arr){const fy=(lat-FG.lat0)/FG.step,fx=(lon-FG.lon0)/FG.step;if(fx<0||fy<0||fx>FG.nx-1||fy>FG.ny-1)return null;const i=Math.min(FG.nx-2,Math.floor(fx)),j=Math.min(FG.ny-2,Math.floor(fy)),a=fx-i,b=fy-j,q=(jj,ii)=>arr[jj*FG.nx+ii];return(q(j,i)*(1-a)+q(j,i+1)*a)*(1-b)+(q(j+1,i)*(1-a)+q(j+1,i+1)*a)*b}
-function valAt(s,k,ti,lat,lon){const f=field(s,k,ti);return f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon)}
+/* IMS COSMO 2.8 km rain, read from the IMS picture by scripts/cosmo_fetch.sh: one string per 6-hour panel, a character per 0.025 degree cell = legend step 0..14; shown as the middle of the step */
+const CRV=[0,.3,.75,2,4,7,12,17,25,35,50,70,90,125,175];
+function cosField(ti){const C=D.cosmo,i=C?C.t.indexOf(D.times[ti]):-1;if(i<0)return{cos:true,cg:null};const s=C.c[i],a=new Float32Array(s.length);for(let n=0;n<s.length;n++)a[n]=CRV[s.charCodeAt(n)-48]||0;return{cos:true,cg:a}}
+function cosVal(f,lat,lon){const C=D.cosmo;if(!f.cg)return null;const j=Math.floor((lat-C.lat0)/C.step+.5),i=Math.floor((lon-C.lon0)/C.step+.5);if(i<0||j<0||i>=C.nx||j>=C.ny)return null;return f.cg[j*C.nx+i]}
+function valAt(s,k,ti,lat,lon){const f=field(s,k,ti);return f.cos?cosVal(f,lat,lon):f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon)}
 function imsAlpha(f,lat,lon){const d=fineVal(f,lat,lon,f.dist);if(d==null)return 0;return d<30?1:d>55?0:1-(d-30)/25}
 
 /* ---------- drawing ---------- */
@@ -210,7 +214,7 @@ function draw(){if(!D||!TL||W<2||H<2)return;cx.setTransform(DPR,0,0,DPR,0,0);cx.
  const B=4,ow=Math.ceil(W/B),oh=Math.ceil(H/B);off.width=ow;off.height=oh;const id=ox.createImageData(ow,oh),px=id.data;
  const k=st.v,s=st.s,f=field(s,k,st.ti),vd=VARS[k],spr=s==='spr',R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi;
  for(let j=0;j<oh;j++){const lat=latOf((j*B+B/2)/view.k+view.y);for(let i=0;i<ow;i++){const lon=lonOf((i*B+B/2)/view.k+view.x);
-  let v=f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon);if(v==null)continue;let a=st.op;
+  let v=f.cos?cosVal(f,lat,lon):f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon);if(v==null)continue;let a=st.op;
   if(f.fine)a*=imsAlpha(f,lat,lon);if(a<=0)continue;
   const c=colOf(k,spr,v,R,lo,hi);if(!c)continue;if(k==='p'&&!spr)a=Math.min(1,a+.2);const o=(j*ow+i)*4;px[o]=c[0];px[o+1]=c[1];px[o+2]=c[2];px[o+3]=a*255}}
  ox.putImageData(id,0,0);cx.imageSmoothingEnabled=true;cx.drawImage(off,0,0,ow*B,oh*B);
@@ -235,13 +239,14 @@ function marker(){const[sx,sy]=toS(st.pt.lat,st.pt.lon);cx.lineWidth=3;cx.stroke
 function series(s,k){return D.times.map((_,ti)=>valAt(s,k,ti,st.pt.lat,st.pt.lon))}
 function panel(){const k=st.v,vd=VARS[k],p=st.pt;$('#pname').textContent=p.n;$('#pcoord').textContent=p.lat.toFixed(3)+', '+p.lon.toFixed(3)+(p.farm?' · the vineyard':'')+' · click the map to choose another place';
  $('#pnow').textContent=vd.n+' at '+tFmt(D.times[st.ti])+' ('+vd.u+')';
- const S=['ims','ifs','icon','gfs'],vals=S.map(s=>valAt(s,k,st.ti,p.lat,p.lon)),mx=Math.max(vd.hi,...vals.filter(v=>v!=null));
+ const S=PS(),vals=S.map(s=>valAt(s,k,st.ti,p.lat,p.lon)),mx=Math.max(vd.hi,...vals.filter(v=>v!=null));
  $('#prows').innerHTML=S.map((s,i)=>'<div class="row"><span class="k"><i style="background:'+COL[s]+'"></i>'+esc(NAME[s])+'</span><span class="tr"><i style="width:'+Math.max(0,Math.min(100,((vals[i]??0)-Math.min(0,vd.lo))/(mx-Math.min(0,vd.lo))*100))+'%;background:'+COL[s]+'"></i></span><b>'+fmt(vals[i],k)+'</b></div>').join('');
  const all=S.map(s=>series(s,k));let best=null;all[0].forEach((_,ti)=>{const v=all.map(a=>a[ti]).filter(x=>x!=null);if(v.length<2)return;const g=Math.max(...v)-Math.min(...v);if(!best||g>best.g)best={g,ti}});
  const nx=all.slice(1).map(a=>a.filter(x=>x!=null)),avg=all[0].map((_,ti)=>{const v=[all[1][ti],all[2][ti],all[3][ti]];return v.every(x=>x!=null)?(v[0]+v[1]+v[2])/3:null});
  let diff=0,n=0;all[0].forEach((v,ti)=>{if(v!=null&&avg[ti]!=null){diff+=v-avg[ti];n++}});diff=n?diff/n:0;
- $('#pfind').innerHTML='<div class="find">'+(k==='p'?('This week: IMS <b>'+fmt(sum(all[0]),'p')+' mm</b>, models '+['ifs','icon','gfs'].map((s,i)=>esc(NAME[s])+' '+fmt(sum(all[i+1]),'p')).join(', ')+' mm.'):('IMS is on average <b>'+(diff>=0?'+':'')+diff.toFixed(1)+' '+esc(vd.u)+'</b> against the models\' average this week.'))+(best?' The forecasts differ most on '+esc(tFmt(D.times[best.ti]))+' ('+fmt(best.g,k)+' '+esc(vd.u)+' apart).':'')+'</div>';
+ $('#pfind').innerHTML='<div class="find">'+(k==='p'?('This week: IMS <b>'+fmt(sum(all[0]),'p')+' mm</b>, models '+['ifs','icon','gfs'].map((s,i)=>esc(NAME[s])+' '+fmt(sum(all[i+1]),'p')).join(', ')+' mm.'+(S[4]?' IMS COSMO <b>'+fmt(sum(all[4]),'p')+' mm</b> to '+esc(tFmt(D.cosmo.t[D.cosmo.t.length-1]))+'.':'')):('IMS is on average <b>'+(diff>=0?'+':'')+diff.toFixed(1)+' '+esc(vd.u)+'</b> against the models\' average this week.'))+(best?' The forecasts differ most on '+esc(tFmt(D.times[best.ti]))+' ('+fmt(best.g,k)+' '+esc(vd.u)+' apart).':'')+'</div>';
  chart(all)}
+const PS=()=>['ims','ifs','icon','gfs'].concat(st.v==='p'&&D&&D.cosmo?['cos']:[]);
 const sum=a=>a.reduce((s,v)=>s+(v||0),0);
 function chart(all){const svg=$('#chart'),w=svg.clientWidth||320,h=210,m={l:34,r:8,t:10,b:26},iw=w-m.l-m.r,ih=h-m.t-m.b,k=st.v,n=D.times.length;
  const vs=all.flat().filter(v=>v!=null);let lo=Math.min(...vs),hi=Math.max(...vs);if(k==='p'){lo=0;hi=Math.max(2,hi)}const pad=(hi-lo)*.1||1;lo=k==='p'?0:Math.floor(lo-pad);hi=Math.ceil(hi+pad);
@@ -249,16 +254,17 @@ function chart(all){const svg=$('#chart'),w=svg.clientWidth||320,h=210,m={l:34,r
  const stp=niceStep((hi-lo)/4);for(let v=Math.ceil(lo/stp)*stp;v<=hi;v+=stp)g+='<line x1="'+m.l+'" x2="'+(w-m.r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#22395a"/><text x="'+(m.l-5)+'" y="'+(Y(v)+4)+'" fill="#9fb3c8" font-size="11" text-anchor="end">'+(+v.toFixed(1))+'</text>';
  D.times.forEach((t,i)=>{const d=tDate(t);if(d.getHours()===2){const ev=iw/(n-1)*4<52&&d.getDate()%2;g+='<line x1="'+X(i)+'" x2="'+X(i)+'" y1="'+m.t+'" y2="'+(m.t+ih)+'" stroke="#1a2f4c"/>';if(!ev&&X(i)<w-m.r-20)g+='<text x="'+(X(i)+3)+'" y="'+(h-8)+'" fill="#9fb3c8" font-size="11">'+DAYS[d.getDay()]+' '+d.getDate()+'</text>'}});
  g+='<line x1="'+X(st.ti)+'" x2="'+X(st.ti)+'" y1="'+m.t+'" y2="'+(m.t+ih)+'" stroke="#ff7a1a" stroke-width="1.5" stroke-dasharray="3 3"/>';
- const S=['gfs','icon','ifs','ims'];S.forEach(s=>{const a=all[['ims','ifs','icon','gfs'].indexOf(s)];
-  if(k==='p'){const bw=Math.max(1.5,iw/n/5),off={ims:-1.5,ifs:-.5,icon:.5,gfs:1.5}[s];a.forEach((v,i)=>{if(v>0)g+='<rect x="'+(X(i)+off*bw-bw/2)+'" y="'+Y(v)+'" width="'+bw+'" height="'+(Y(0)-Y(v))+'" fill="'+COL[s]+'"/>'})}
+ const S0=PS(),S=S0.slice().reverse();S.forEach(s=>{const a=all[S0.indexOf(s)];
+  if(k==='p'){const bw=Math.max(1.5,iw/n/(S0.length+1)),off=S0.indexOf(s)-(S0.length-1)/2;a.forEach((v,i)=>{if(v>0)g+='<rect x="'+(X(i)+off*bw-bw/2)+'" y="'+Y(v)+'" width="'+bw+'" height="'+(Y(0)-Y(v))+'" fill="'+COL[s]+'"/>'})}
   else{let d='';a.forEach((v,i)=>{if(v!=null)d+=(d?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)});g+='<path d="'+d+'" fill="none" stroke="'+COL[s]+'" stroke-width="'+(s==='ims'?2.6:1.6)+'"/>'}});
  g+='<rect x="'+m.l+'" y="'+m.t+'" width="'+iw+'" height="'+ih+'" fill="transparent" id="chit"/>';svg.innerHTML=g;
  svg.querySelector('#chit').onclick=e=>{const r=svg.getBoundingClientRect();setT(Math.round((e.clientX-r.left-m.l)/iw*(n-1)))}}
 function niceStep(x){const p=10**Math.floor(Math.log10(x)),f=x/p;return(f<1.5?1:f<3?2:f<7?5:10)*p}
 
 /* ---------- controls ---------- */
-function segs(){$('#segV').innerHTML=Object.entries(VARS).map(([k,v])=>'<button data-v="'+k+'" aria-pressed="'+(st.v===k)+'">'+v.n+'</button>').join('');
- $('#segS').innerHTML=SRC.map(([k,n])=>'<button data-s="'+k+'" aria-pressed="'+(st.s===k)+'"><span class="lg">'+n+'</span><span class="sh">'+SH[k]+'</span></button>').join('')}
+function srcs(){return SRC.filter(([k])=>k!=='cos'||(D&&D.cosmo&&st.v==='p'))}
+function segs(){if(st.s==='cos'&&!(D&&D.cosmo&&st.v==='p'))st.s='ims';$('#segV').innerHTML=Object.entries(VARS).map(([k,v])=>'<button data-v="'+k+'" aria-pressed="'+(st.v===k)+'">'+v.n+'</button>').join('');
+ $('#segS').innerHTML=srcs().map(([k,n])=>'<button data-s="'+k+'" aria-pressed="'+(st.s===k)+'"><span class="lg">'+n+'</span><span class="sh">'+SH[k]+'</span></button>').join('')}
 function legend(){const k=st.v,vd=VARS[k],spr=st.s==='spr',R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi;
  if(k==='p'&&!spr){const n=17;
   $('#leg').innerHTML='<span class="sh">Rain, 6 h (mm) · '+esc(SH[st.s])+'</span><span class="lg">'+esc(SRC.find(s=>s[0]===st.s)[1])+', rain in 6 hours (mm)</span><div class="rsteps">'+RAIN_C.slice(0,n).map((c,i)=>'<i style="background:rgb('+c.join(',')+')" title="'+RAIN_L[i]+' mm"></i>').join('')+'</div><div class="rlab">'+RAIN_L.slice(0,n).map((l,i)=>'<span>'+(i%2?'':l)+'</span>').join('')+'</div>';return}
@@ -320,7 +326,7 @@ Promise.all([fetch('tiles/tiles.json').then(r=>r.json()),fetch(SITE?'../data/for
  $('#msg').remove();attr();
  const iss=D.issued.replace(/ IST| IDT/,'').split(' ');
  $('#hsub').innerHTML='<span class="sh">IMS issued '+esc(iss[2]+' '+iss[1]+' '+(iss[3]||'').slice(0,5))+' · collected '+esc(D.made.slice(11,16))+'</span><span class="lg">IMS official forecast for <b>175 places</b>, spread across the map, against <b>ECMWF IFS</b>, <b>DWD ICON</b> and <b>NOAA GFS</b>. IMS issued '+esc(iss[2]+' '+iss[1]+' '+(iss[3]||'').slice(0,5))+'; data collected '+esc(D.made)+'.</span>';
- $('#about').innerHTML=['IMS: the official Israel Meteorological Service forecast for 175 places, every 6 hours for a week (public IMS data). Between the places the map interpolates by distance; temperature is corrected for height (6.5 °C per km) using the model ground height, and the layer fades out more than 30 km from the nearest place.','Models: ECMWF IFS (0.25°), DWD ICON (global/European, not IMS\'s own ICON-IL) and NOAA GFS, from Open-Meteo, on a 0.15° grid over the same area as the IMS COSMO maps (29.0–34.5° N, 33.0–36.0° E). IMS shows its own ICON-IL and COSMO-IL only as pictures, so their numbers are not available here.','Rain is the total of the 6 hours up to each time. Wind is at 10 m, in km/h; arrows point where the wind blows to.','The data is a snapshot from '+esc(D.made)+'; run scripts/forecast_map_fetch.sh and publish again to update.','Map: Esri World Imagery and reference layer; street map CyclOSM (open source, light with hill shading, like mapy.com), data © OpenStreetMap contributors.'].map(s=>'<li>'+s+'</li>').join('');
+ $('#about').innerHTML=['IMS: the official Israel Meteorological Service forecast for 175 places, every 6 hours for a week (public IMS data). Between the places the map interpolates by distance; temperature is corrected for height (6.5 °C per km) using the model ground height, and the layer fades out more than 30 km from the nearest place.','Models: ECMWF IFS (0.25°), DWD ICON (global/European, not IMS\'s own ICON-IL) and NOAA GFS, from Open-Meteo, on a 0.15° grid over the same area as the IMS COSMO maps (29.0–34.5° N, 33.0–36.0° E). IMS COSMO (rain only, 2.8 km): IMS publishes it only as a picture (c3RainForecast.png); scripts/cosmo_fetch.sh reads every 6-hour panel back into numbers on a 0.025° grid by matching each pixel to the legend colours, so a value is the middle of its colour step (for example 1–3 mm shows as 2). It covers 29.0–34.5° N, 33.0–36.0° E and the first 90 hours of the model run.'+(D.cosmo?' Run '+esc(D.cosmo.run)+'.':'')+'','Rain is the total of the 6 hours up to each time. Wind is at 10 m, in km/h; arrows point where the wind blows to.','The data is a snapshot from '+esc(D.made)+'; run scripts/forecast_map_fetch.sh and publish again to update.','Map: Esri World Imagery and reference layer; street map CyclOSM (open source, light with hill shading, like mapy.com), data © OpenStreetMap contributors.'].map(s=>'<li>'+s+'</li>').join('');
  legend();renderTL();setT(ti)}).catch(e=>{($('#msg')||$('#hsub')).textContent='Could not load the forecast: '+e.message+' '+(e.stack||'').split('\n')[0]});
 }
 </script>

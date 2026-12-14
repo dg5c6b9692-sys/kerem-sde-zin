@@ -3,7 +3,7 @@
 # IMS publishes its model maps (IFS, ICON-IL, COSMO-IL) only as PNG pictures, so the numbers come from:
 #   1. IMS official 6-hour forecast for 175 places (public XML, no token):
 #      https://ims.gov.il/sites/default/files/ims_data/xml_files/isr_cities_1week_6hr_forecast.xml
-#   2. Open-Meteo (free, no key): ECMWF IFS 0.25, DWD ICON (seamless), NOAA GFS (seamless) on a 0.15 degree grid over Israel.
+#   2. Open-Meteo (free, no key): ECMWF IFS 0.25, NOAA GFS (seamless) on a 0.15 degree grid over Israel (DWD ICON dropped 2026-12-15).
 # Output: forecast/data.json (read by forecast/index.html). Times = the IMS forecast times (02, 08, 14, 20 local) from today.
 # Rain: IMS "Rain" per 6 h; models = sum of the 6 hourly values ending at that time.
 set -e
@@ -40,7 +40,7 @@ omget() { # grid file, name
   for g in $T/$2_g_*; do
     la=$(cut -d' ' -f1 $g | paste -sd, -); lo=$(cut -d' ' -f2 $g | paste -sd, -)
     for try in 1 2 3; do
-      if curl -sf -m 120 -o $T/$2_om_$(printf %03d $k).json "https://api.open-meteo.com/v1/forecast?latitude=$la&longitude=$lo&hourly=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,relative_humidity_2m&models=ecmwf_ifs025,icon_seamless,gfs_seamless&timezone=Asia%2FJerusalem&forecast_days=8&cell_selection=nearest"; then break; fi
+      if curl -sf -m 120 -o $T/$2_om_$(printf %03d $k).json "https://api.open-meteo.com/v1/forecast?latitude=$la&longitude=$lo&hourly=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,relative_humidity_2m&models=ecmwf_ifs025,gfs_seamless&timezone=Asia%2FJerusalem&forecast_days=8&cell_selection=nearest"; then break; fi
       sleep 20
     done
     k=$((k+1)); sleep 2
@@ -73,9 +73,10 @@ def r1: if . == null then null else (. * 10 | round) / 10 end;
 { made: $made, issued: $issued, times: $times,
   grid: {lat0: $lat0, lon0: $lon0, step: $step, nx: $nx, ny: $ny, elev: [ $om[0][] | .elevation | round ]},
   ims: {pts: [ $pl[] | {n, lat, lon, h} ], t: imsv(6), h: imsv(7), w: imsv(8), d: imsv(9), p: imsv(10)},
-  models: {ifs: model("ecmwf_ifs025"; $om[0]), icon: model("icon_seamless"; $om[0]), gfs: model("gfs_seamless"; $om[0])} }' > $OUT
+  models: {ifs: model("ecmwf_ifs025"; $om[0]), gfs: model("gfs_seamless"; $om[0])} }' > $OUT
 rm -rf $T
-# IMS COSMO and IMS ECMWF rain read from their pictures (rain_picture_fetch.sh), added as .cosmo and .imsec; the page shows them as sources for rain
-for pm in cosmo:cosmo ec:imsec; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
-  if zsh ${0:A:h}/rain_picture_fetch.sh $m "$tmp" >&2; then jq -c --slurpfile c "$tmp" --arg k $key '. + {($k): $c[0]}' $OUT > $OUT.tmp && mv $OUT.tmp $OUT; fi; rm -f "$tmp"; done
+# IMS COSMO-IL, ECMWF-IL (rain_picture_fetch.sh) and ICON-IL (icon_il_fetch.sh, 3-hour maps to 90 h) rain read from IMS pictures,
+# added as .cosmo, .imsec, .iconil; the page shows them as sources for rain. DWD ICON from Open-Meteo dropped 2026-12-15 (owner).
+for pm in cosmo:cosmo ec:imsec iconil:iconil; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
+  if [[ $m == iconil ]]; then zsh ${0:A:h}/icon_il_fetch.sh "$tmp" >&2; else zsh ${0:A:h}/rain_picture_fetch.sh $m "$tmp" >&2; fi; if (( $? == 0 )); then jq -c --slurpfile c "$tmp" --arg k $key '. + {($k): $c[0]}' $OUT > $OUT.tmp && mv $OUT.tmp $OUT; fi; rm -f "$tmp"; done
 echo "wrote $OUT ($(wc -c < $OUT | tr -d ' ') bytes)"

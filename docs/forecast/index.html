@@ -44,6 +44,7 @@ canvas#map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 /* time line: one column a day, one bar every 6 hours (height = the forecast at the chosen place) */
 .tl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 .tl .btns{display:flex;gap:4px;align-items:center}
+.tl .th{width:auto;padding:0 9px;font-weight:700;font-size:13px}.tl .th[aria-pressed="true"]{background:#f0c165;color:#1a1204;border-color:#f0c165}.tl .th[hidden]{display:none}
 #play{width:44px;height:44px;border-radius:50%;border:0;background:var(--acc);color:#1a0a00;font-size:15px;cursor:pointer}
 .step{width:34px;height:44px;border-radius:9px;border:1px solid var(--line);background:#0e1f35;color:var(--ink);font-size:18px;cursor:pointer}
 #days{display:flex;gap:3px;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
@@ -107,7 +108,7 @@ a{color:var(--sky)}
  </div>
  <div id="pmini" aria-live="polite"></div>
  <div class="tl">
-  <div class="btns"><button id="play" aria-label="Play">▶</button><button class="step" id="tprev" aria-label="6 hours earlier">‹</button><button class="step" id="tnext" aria-label="6 hours later">›</button></div>
+  <div class="btns"><button class="step th" id="th" aria-pressed="false" aria-label="3-hour steps for COSMO-IL and ICON-IL" hidden>3 h</button><button id="play" aria-label="Play">▶</button><button class="step" id="tprev" aria-label="6 hours earlier">‹</button><button class="step" id="tnext" aria-label="6 hours later">›</button></div>
   <div id="days" role="slider" tabindex="0" aria-label="Forecast time"></div>
   <div id="tlab"></div>
  </div>
@@ -166,9 +167,9 @@ const G=()=>D.grid;
 function mVal(f,lat,lon){const v=gridVal(f.grid,lat,lon);if(v!=null||!f.grid2)return v;return gridVal(f.grid2,lat,lon,D.outer.grid)}
 function gridVal(arr,lat,lon,gg){const g=gg||G(),fy=(lat-g.lat0)/g.step,fx=(lon-g.lon0)/g.step;if(fx<0||fy<0||fx>g.nx-1||fy>g.ny-1)return null;const i=Math.min(g.nx-2,Math.floor(fx)),j=Math.min(g.ny-2,Math.floor(fy)),a=fx-i,b=fy-j,q=(jj,ii)=>arr[jj*g.nx+ii];const v00=q(j,i),v01=q(j,i+1),v10=q(j+1,i),v11=q(j+1,i+1);if([v00,v01,v10,v11].some(v=>v==null))return null;return(v00*(1-a)+v01*a)*(1-b)+(v10*(1-a)+v11*a)*b}
 const cache=new Map();
-function field(s,k,ti){const key=s+k+ti;if(cache.has(key))return cache.get(key);let f;
+function field(s,k,ti){const key=s+k+ti+(st.h3?'h3':'');if(cache.has(key))return cache.get(key);let f;
  const comb=M=>{const A=['ifs','gfs'].map(m=>M[m][k][ti]);return A[0].map((_,i)=>{const v=A.map(a=>a[i]);if(k==='d'||v.some(x=>x==null))return null;return s==='avg'?(v[0]+v[1])/2:Math.max(...v)-Math.min(...v)})};
- if(s==='avg'||s==='spr')f={grid:comb(D.models),grid2:D.outer?comb(D.outer.models):null};
+ if(st.h3&&!PIC[s])f={cos:true,C:null,cg:null};else if(s==='avg'||s==='spr')f={grid:comb(D.models),grid2:D.outer?comb(D.outer.models):null};
  else if(PIC[s])f=picField(s,ti);else if(s==='ims')f=imsField(k,ti);else f={grid:D.models[s][k][ti],grid2:D.outer?D.outer.models[s][k][ti]:null};
  cache.set(key,f);return f}
 /* IMS: inverse-distance interpolation of the 175 places onto a 0.05 degree grid; temperature moved to sea level (6.5 C/km) and back to the ground height */
@@ -185,7 +186,7 @@ function fineVal(f,lat,lon,arr){const fy=(lat-FG.lat0)/FG.step,fx=(lon-FG.lon0)/
 /* IMS COSMO (2.8 km) and IMS ECMWF rain, read from the IMS pictures by scripts/rain_picture_fetch.sh: one string per 6-hour panel, a character per 0.025 degree cell = legend step 0..14; shown as the middle of the step */
 const CRV=[0,.3,.75,2,4,7,12,17,25,35,50,70,90,125,175];
 const PIC={cos:'cosmo',ecm:'imsec',icn:'iconil'};
-function picField(s,ti){const C=D[PIC[s]],i=C?C.t.indexOf(D.times[ti]):-1;if(i<0)return{cos:true,C:C,cg:null};const q=C.c[i],a=new Float32Array(q.length);for(let n=0;n<q.length;n++)a[n]=CRV[q.charCodeAt(n)-48]||0;return{cos:true,C:C,cg:a}}
+function picField(s,ti){const C=D[PIC[s]],h3=st.h3,T=C?(h3?C.t3:C.t):null,Q=C?(h3?C.c3d:C.c):null,i=T&&Q?T.indexOf(D.times[ti]):-1;if(i<0)return{cos:true,C:C,cg:null};const q=Q[i],a=new Float32Array(q.length);for(let n=0;n<q.length;n++)a[n]=CRV[q.charCodeAt(n)-48]||0;return{cos:true,C:C,cg:a}}
 function cosVal(f,lat,lon){const C=f.C;if(!f.cg)return null;const j=Math.floor((lat-C.lat0)/C.step+.5),i=Math.floor((lon-C.lon0)/C.step+.5);if(i<0||j<0||i>=C.nx||j>=C.ny)return null;return f.cg[j*C.nx+i]}
 function valAt(s,k,ti,lat,lon){const f=field(s,k,ti);return f.cos?cosVal(f,lat,lon):f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon)}
 function imsAlpha(f,lat,lon){const d=fineVal(f,lat,lon,f.dist);if(d==null)return 0;return d<30?1:d>55?0:1-(d-30)/25}
@@ -206,9 +207,10 @@ function tiles(l){const zs=Math.round(Z+Math.log2(view.k*DPR));
  if(l==='he'){if(zs>=8)(TL.he||[]).forEach(k=>{const p=k.split('_').map(Number);bundle('he_'+k,Z,p[0],p[1])})}
  else if(zs>=7)for(let x=TL.x0;x<=TL.x1;x++)for(let y=TL.y0;y<=TL.y1;y++)bundle(l+'_'+x+'_'+y,Z,x,y);
  if(!SITE)return;
- const z=Math.max(3,Math.min(l==='img'||l==='ref'?15:16,zs));if(z===6||z===Z||(l==='he'&&z<10))return;
- const span=256*2**(Z-z),x0=Math.floor(view.x/span),x1=Math.floor((view.x+W/view.k)/span),y0=Math.floor(view.y/span),y1=Math.floor((view.y+H/view.k)/span);
- if((x1-x0+1)*(y1-y0+1)>80)return;const s=span*view.k;
+ /* the sharpest zoom level whose tiles number at most 160 (before: over 80 tiles meant falling back to the blurry bundled ones) */
+ let z=Math.max(3,Math.min(l==='img'||l==='ref'?15:16,zs)),span,x0,x1,y0,y1;
+ for(;;){span=256*2**(Z-z);x0=Math.floor(view.x/span);x1=Math.floor((view.x+W/view.k)/span);y0=Math.floor(view.y/span);y1=Math.floor((view.y+H/view.k)/span);if((x1-x0+1)*(y1-y0+1)<=160||z<=3)break;z--}
+ if(z===6||z===Z||(l==='he'&&z<10))return;const s=span*view.k;
  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const key=l+z+'/'+x+'/'+y;let im=live.get(key);
   if(!im){im=new Image();if(l==='he')im.crossOrigin='anonymous';im.onload=()=>requestAnimationFrame(draw);im.src=LIVE[l].replace('{z}',z).replace('{x}',x).replace('{y}',y);live.set(key,im);if(live.size>600)live.delete(live.keys().next().value)}
   if(im.complete&&im.naturalWidth)cx.drawImage(l==='he'?heImg(im):im,(x*span-view.x)*view.k,(y*span-view.y)*view.k,s+.5,s+.5)}}
@@ -218,7 +220,7 @@ function draw(){if(!D||!TL||W<2||H<2)return;cx.setTransform(DPR,0,0,DPR,0,0);cx.
  if(sat)tiles('img');else{tiles('cyc')}
  cx.fillStyle=sat?'rgba(4,12,22,.28)':'rgba(4,12,22,.08)';cx.fillRect(0,0,W,H);
  // forecast layer
- const B=4,ow=Math.ceil(W/B),oh=Math.ceil(H/B);off.width=ow;off.height=oh;const id=ox.createImageData(ow,oh),px=id.data;
+ const B=2,ow=Math.ceil(W/B),oh=Math.ceil(H/B);off.width=ow;off.height=oh;const id=ox.createImageData(ow,oh),px=id.data;
  const k=st.v,s=st.s,f=field(s,k,st.ti),vd=VARS[k],spr=s==='spr',R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi;
  for(let j=0;j<oh;j++){const lat=latOf((j*B+B/2)/view.k+view.y);for(let i=0;i<ow;i++){const lon=lonOf((i*B+B/2)/view.k+view.x);
   let v=f.cos?cosVal(f,lat,lon):f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon);if(v==null)continue;let a=st.op;
@@ -245,16 +247,16 @@ function marker(){const[sx,sy]=toS(st.pt.lat,st.pt.lon);cx.lineWidth=3;cx.stroke
 /* ---------- panel ---------- */
 function series(s,k){return D.times.map((_,ti)=>valAt(s,k,ti,st.pt.lat,st.pt.lon))}
 function panel(){const k=st.v,vd=VARS[k],p=st.pt;$('#pname').textContent=p.n;$('#pcoord').textContent=p.lat.toFixed(3)+', '+p.lon.toFixed(3)+(p.farm?' · the vineyard':'')+' · click the map to choose another place';
- $('#pnow').textContent=vd.n+' at '+tFmt(D.times[st.ti])+' ('+vd.u+')';
+ $('#pnow').textContent=(k==='p'&&st.h3?'Rain, 3 h':vd.n)+' at '+tFmt(D.times[st.ti])+' ('+vd.u+')';
  const S=PS(),vals=S.map(s=>valAt(s,k,st.ti,p.lat,p.lon)),mx=Math.max(vd.hi,...vals.filter(v=>v!=null));
  $('#pmini').innerHTML='<span class="pn">'+esc(p.n)+(p.farm?' <small style="font-weight:400;opacity:.7">(tap the map for another place)</small>':'')+'</span>'+S.map((s,i)=>'<span><i style="background:'+COL[s]+'"></i>'+esc(SH[s])+' <b>'+fmt(vals[i],k)+'</b></span>').join('')+'<span style="opacity:.7">'+esc(vd.u)+'</span>';
  $('#prows').innerHTML=S.map((s,i)=>'<div class="row"><span class="k"><i style="background:'+COL[s]+'"></i>'+esc(NAME[s])+'</span><span class="tr"><i style="width:'+Math.max(0,Math.min(100,((vals[i]??0)-Math.min(0,vd.lo))/(mx-Math.min(0,vd.lo))*100))+'%;background:'+COL[s]+'"></i></span><b>'+fmt(vals[i],k)+'</b></div>').join('');
  const all=S.map(s=>series(s,k));let best=null;all[0].forEach((_,ti)=>{const v=all.map(a=>a[ti]).filter(x=>x!=null);if(v.length<2)return;const g=Math.max(...v)-Math.min(...v);if(!best||g>best.g)best={g,ti}});
- const nx=all.slice(1).map(a=>a.filter(x=>x!=null)),avg=all[0].map((_,ti)=>{const v=[all[1][ti],all[2][ti]];return v.every(x=>x!=null)?(v[0]+v[1])/2:null});
+ const nx=all.slice(1).map(a=>a.filter(x=>x!=null)),avg=st.h3?all[0].map(()=>null):all[0].map((_,ti)=>{const v=[all[1][ti],all[2][ti]];return v.every(x=>x!=null)?(v[0]+v[1])/2:null});
  let diff=0,n=0;all[0].forEach((v,ti)=>{if(v!=null&&avg[ti]!=null){diff+=v-avg[ti];n++}});diff=n?diff/n:0;
- $('#pfind').innerHTML='<div class="find">'+(k==='p'?('This week: IMS <b>'+fmt(sum(all[0]),'p')+' mm</b>, models '+['ifs','gfs'].map((s,i)=>esc(NAME[s])+' '+fmt(sum(all[i+1]),'p')).join(', ')+' mm.'+S.slice(3).map((s,i)=>{const C=D[PIC[s]];return ' '+esc(NAME[s])+' <b>'+fmt(sum(all[i+3]),'p')+' mm</b> to '+esc(tFmt(C.t[C.t.length-1]))+'.'}).join('')):('IMS is on average <b>'+(diff>=0?'+':'')+diff.toFixed(1)+' '+esc(vd.u)+'</b> against the models\' average this week.'))+(best?' The forecasts differ most on '+esc(tFmt(D.times[best.ti]))+' ('+fmt(best.g,k)+' '+esc(vd.u)+' apart).':'')+'</div>';
+ $('#pfind').innerHTML='<div class="find">'+(st.h3?('In 3-hour steps to '+esc(tFmt(D.times[D.times.length-1]))+': '+S.map((s,i)=>esc(NAME[s])+' <b>'+fmt(sum(all[i]),'p')+' mm</b>').join(', ')+'.'):k==='p'?('This week: IMS <b>'+fmt(sum(all[0]),'p')+' mm</b>, models '+['ifs','gfs'].map((s,i)=>esc(NAME[s])+' '+fmt(sum(all[i+1]),'p')).join(', ')+' mm.'+S.slice(3).map((s,i)=>{const C=D[PIC[s]];return ' '+esc(NAME[s])+' <b>'+fmt(sum(all[i+3]),'p')+' mm</b> to '+esc(tFmt(C.t[C.t.length-1]))+'.'}).join('')):('IMS is on average <b>'+(diff>=0?'+':'')+diff.toFixed(1)+' '+esc(vd.u)+'</b> against the models\' average this week.'))+(best?' The forecasts differ most on '+esc(tFmt(D.times[best.ti]))+' ('+fmt(best.g,k)+' '+esc(vd.u)+' apart).':'')+'</div>';
  chart(all)}
-const PS=()=>['ims','ifs','gfs'].concat(['cos','ecm','icn'].filter(picOK));
+const PS=()=>st.h3?['cos','icn'].filter(picOK):['ims','ifs','gfs'].concat(['cos','ecm','icn'].filter(picOK));
 const sum=a=>a.reduce((s,v)=>s+(v||0),0);
 function chart(all){const svg=$('#chart'),w=svg.clientWidth||320,h=210,m={l:34,r:8,t:10,b:26},iw=w-m.l-m.r,ih=h-m.t-m.b,k=st.v,n=D.times.length;
  const vs=all.flat().filter(v=>v!=null);let lo=Math.min(...vs),hi=Math.max(...vs);if(k==='p'){lo=0;hi=Math.max(2,hi)}const pad=(hi-lo)*.1||1;lo=k==='p'?0:Math.floor(lo-pad);hi=Math.ceil(hi+pad);
@@ -271,8 +273,9 @@ function niceStep(x){const p=10**Math.floor(Math.log10(x)),f=x/p;return(f<1.5?1:
 
 /* ---------- controls ---------- */
 const picOK=k=>!!(D&&D[PIC[k]]&&st.v==='p');
-function srcs(){return SRC.filter(([k])=>!PIC[k]||picOK(k))}
-function segs(){if(!SRC.some(x=>x[0]===st.s)||(PIC[st.s]&&!picOK(st.s)))st.s='ifs';$('#segV').innerHTML=Object.entries(VARS).map(([k,v])=>'<button data-v="'+k+'" aria-pressed="'+(st.v===k)+'">'+v.n+'</button>').join('');
+function srcs(){return st.h3?SRC.filter(([k])=>(k==='cos'||k==='icn')&&picOK(k)):SRC.filter(([k])=>!PIC[k]||picOK(k))}
+function segs(){if(!SRC.some(x=>x[0]===st.s)||(PIC[st.s]&&!picOK(st.s)))st.s='ifs';$('#segV').innerHTML=Object.entries(VARS).map(([k,v])=>'<button data-v="'+k+'" aria-pressed="'+(st.v===k)+'">'+(k==='p'&&st.h3?'Rain, 3 h':v.n)+'</button>').join('');
+ {const th=$('#th');if(th){th.hidden=!(st.v==='p'&&D&&D.T3&&D.T3.length>1);th.setAttribute('aria-pressed',!!st.h3)}}
  $('#segS').innerHTML=srcs().map(([k,n])=>'<button data-s="'+k+'" aria-pressed="'+(st.s===k)+'"><span class="lg">'+n+'</span><span class="sh">'+SH[k]+'</span></button>').join('')}
 function legend(){const k=st.v,vd=VARS[k],spr=st.s==='spr',R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi;
  if(k==='p'&&!spr){const n=17;
@@ -301,7 +304,8 @@ $('#tprev').onclick=()=>{if(D)setT(st.ti-1)};$('#tnext').onclick=()=>{if(D)setT(
 $('#lay').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.lay=b.dataset.l;$('#lay').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));attr();draw();save()};
 function save(){try{localStorage.setItem('fcmap-v1',JSON.stringify({v:st.v,s:st.s,op:st.op,lay:st.lay}))}catch(e){}}
 function refresh(){segs();legend();renderTL();setT(st.ti);save()}
-$('#segV').onclick=e=>{const b=e.target.closest('button');if(b){st.v=b.dataset.v;refresh()}};
+$('#segV').onclick=e=>{const b=e.target.closest('button');if(b){st.v=b.dataset.v;if(st.h3&&st.v!=='p'){setH3(false);return}refresh()}};
+$('#th').onclick=()=>{if(D)setH3(!st.h3)};
 $('#segS').onclick=e=>{const b=e.target.closest('button');if(b){st.s=b.dataset.s;refresh()}};
 /* play steps only through the times the chosen model has (COSMO-IL and ICON-IL end at +90 h, ECMWF-IL at +120 h) */
 function hasT(i){return valAt(st.s,st.v,i,st.pt.lat,st.pt.lon)!=null}
@@ -331,7 +335,19 @@ try{const s=JSON.parse(localStorage.getItem('fcmap-v1')||'null');if(s){st.v=VARS
 segs();
 
 /* ---------- load ---------- */
-Promise.all([fetch('tiles/tiles.json').then(r=>r.json()),fetch(SITE?'../data/forecast.json':'data.json').then(r=>r.json())]).then(([t,d])=>{TL=t;D=d;
+/* COSMO-IL and ICON-IL come as 3-hour grids (t3, c3; runs of 4+ equal chars written CHAR, tilde, COUNT, dot): decode them, add pairs into the 6-hour windows of the
+   normal view, and make the 3-hour time axis (T3) for the "3 h" view (owner, 2026-12-15) */
+const RTH=[0.1,0.5,1,3,5,10,15,20,30,40,60,80,100,150,200];
+function prepPic(){D.times6=D.times;const all=new Set();
+ ['cosmo','iconil'].forEach(key=>{const C=D[key];if(!C||!C.c3)return;
+  C.c3d=C.c3.map(s=>s.replace(/(.)\x7e(\d+)\./g,(m,ch,n)=>ch.repeat(+n)));C.t=[];C.c=[];
+  for(let i=1;i<C.t3.length;i+=2){const a=C.c3d[i-1],b=C.c3d[i];let o='';for(let n=0;n<a.length;n++){const v=CRV[a.charCodeAt(n)-48]+CRV[b.charCodeAt(n)-48];let k=0;while(k<RTH.length&&v>=RTH[k])k++;o+=String.fromCharCode(48+k)}C.t.push(C.t3[i]);C.c.push(o)}
+  C.t3.forEach(t=>all.add(t))});
+ const now=new Date(Date.now()-3*3600e3);D.T3=[...all].sort().filter(t=>tDate(t)>now||all.size<3)}
+function setH3(on){const t=D.times[st.ti];st.h3=!!on&&st.v==='p'&&D.T3&&D.T3.length>1;D.times=st.h3?D.T3:D.times6;
+ let i=D.times.indexOf(t);if(i<0){i=D.times.findIndex(x=>x>=t);if(i<0)i=D.times.length-1}st.ti=Math.max(0,i);cache.clear();
+ if(st.h3&&st.s!=='cos'&&st.s!=='icn')st.s=picOK('icn')?'icn':'cos';refresh()}
+Promise.all([fetch('tiles/tiles.json').then(r=>r.json()),fetch(SITE?'../data/forecast.json':'data.json').then(r=>r.json())]).then(([t,d])=>{TL=t;D=d;prepPic();
  const ld=(key,src)=>{const im=new Image();im.onload=()=>requestAnimationFrame(draw);im.src=src;imgs[key]=im};
  for(let x=t.x0;x<=t.x1;x++)for(let y=t.y0;y<=t.y1;y++)for(const[p,e]of[['img','jpg'],['ref','png'],['cyc','png']])ld(p+'_'+x+'_'+y,'tiles/'+p+'_'+x+'_'+y+'.'+e);
  if(t.wide){const w=t.wide;for(let x=w.x0;x<=w.x1;x++)for(let y=w.y0;y<=w.y1;y++)for(const[p,e]of[['img','jpg'],['ref','png'],['cyc','png']])ld(p+'6_'+x+'_'+y,'tiles/'+p+'6_'+x+'_'+y+'.'+e)}

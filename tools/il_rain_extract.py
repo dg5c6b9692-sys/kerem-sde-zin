@@ -1,12 +1,14 @@
-"""IMS ICON-IL 3-hour rain maps -> 6-hour rain grid (owner, 2026-12-15: "take the ICON-IL, run all the data for 90 hours, interpolate").
-Input: a folder with IMS model-map pictures modelMap_icon_precip3hr_ilplus_RUN_VALID_LEAD.png (800 x 618, no legend).
+"""IMS COSMO-IL / ICON-IL 3-hour rain maps -> 3-hour rain grids (owner, 2026-12-15: ICON-IL "for 90 hours", then "yes" to
+3-hour time steps for COSMO-IL and ICON-IL). Input: a folder with IMS model-map pictures
+modelMap_MODEL_precip3hr_ilplus_RUN_VALID_LEAD.png (800 x 618, no legend; COSMO and ICON use the identical frame, checked).
 Map geometry (fitted 2026-12-15 on city markers and by matching the coastlines of the IMS COSMO picture, 1-3 px = 2-5 km over Israel):
   Mercator, x = (lon - 25.02629) * 57.2, y = (38.50208 - mercY(lat)) * 57.2, mercY in degrees.
 Colours = the IMS rain legend of c3RainForecast.png (0.1 0.5 1 3 5 10 15 20 30 40 60 80 100 150 200 mm); checked by summing
 the IMS IFS 3-hour maps of the same frame in pairs against the IMS ECMWF 6-hour picture: means within 3-8 %, 99 % of wet cells
-within one step. Each 6-hour window = the sum of its two 3-hour maps (step middles), put back into the legend steps.
-Output like rain_picture_fetch.sh: {run, lat0, lon0, step, ny, nx, t:[local valid end times], c:[220 x 120 chars '0'..'>']}.
-Usage: python3 -I icon_il_extract.py FOLDER RUN(YYYYMMDDHHMM) > out.json   (needs rain_picture_extract.py beside it for read_png)
+within one step. Output: {run, lat0, lon0, step, ny, nx, t3:[local valid end times, every 3 h], c3:[220 x 120 legend steps
+'0'..'>', run-length coded: a run of 4+ equal chars is written CHAR~COUNT.]}; the page decodes it and adds pairs into 6-hour
+windows itself (step middles summed, put back into the legend steps).
+Usage: python3 -I il_rain_extract.py MODEL(cosmo|icon) FOLDER RUN(YYYYMMDDHHMM) > out.json  (needs rain_picture_extract.py beside it)
 """
 import sys, os, json, math, glob
 from datetime import datetime, timezone, timedelta
@@ -73,26 +75,35 @@ def read_map(path):
     return out
 
 
+def rle(s):
+    out, i = [], 0
+    while i < len(s):
+        j = i
+        while j < len(s) and s[j] == s[i]:
+            j += 1
+        out.append(s[i] + '~' + str(j - i) + '.' if j - i >= 4 else s[i] * (j - i))
+        i = j
+    return ''.join(out)
+
+
 def main():
-    folder, run = sys.argv[1], sys.argv[2]
+    model, folder, run = sys.argv[1], sys.argv[2], sys.argv[3]
     files = {}
-    for p in glob.glob(os.path.join(folder, 'modelMap_icon_precip3hr_ilplus_%s_*.png' % run)):
+    for p in glob.glob(os.path.join(folder, 'modelMap_%s_precip3hr_ilplus_%s_*.png' % (model, run))):
         files[int(p.rsplit('_', 1)[1][:-4])] = p
     r0 = datetime.strptime(run, '%Y%m%d%H%M').replace(tzinfo=timezone.utc)
     tz = ZoneInfo('Asia/Jerusalem')
     t, c = [], []
     n = 1
-    while 6 * n - 3 in files and 6 * n in files:
-        a, b = read_map(files[6 * n - 3]), read_map(files[6 * n])
-        s = ''.join(chr(48 + sum(1 for th in TH if CRV[p] + CRV[q] >= th)) for p, q in zip(a, b))
-        c.append(s)
-        t.append((r0 + timedelta(hours=6 * n)).astimezone(tz).strftime('%Y-%m-%d %H:%M:%S'))
+    while 3 * n in files:
+        c.append(rle(''.join(chr(48 + k) for k in read_map(files[3 * n]))))
+        t.append((r0 + timedelta(hours=3 * n)).astimezone(tz).strftime('%Y-%m-%d %H:%M:%S'))
         n += 1
     if not c:
-        raise SystemExit('no complete 6-hour window for run %s in %s' % (run, folder))
+        raise SystemExit('no 3-hour map for run %s in %s' % (run, folder))
     json.dump({'run': r0.strftime('%Y-%m-%d %HZ'), 'lat0': LAT0 + ST / 2, 'lon0': LON0 + ST / 2, 'step': ST,
-               'ny': NY, 'nx': NX, 't': t, 'c': c}, sys.stdout, separators=(',', ':'))
-    print('%d six-hour windows from %d maps, run %s' % (len(c), len(files), run), file=sys.stderr)
+               'ny': NY, 'nx': NX, 't3': t, 'c3': c}, sys.stdout, separators=(',', ':'))
+    print('%s: %d three-hour maps, run %s' % (model, len(c), run), file=sys.stderr)
 
 
 main()

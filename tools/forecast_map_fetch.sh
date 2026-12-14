@@ -75,8 +75,9 @@ def r1: if . == null then null else (. * 10 | round) / 10 end;
   ims: {pts: [ $pl[] | {n, lat, lon, h} ], t: imsv(6), h: imsv(7), w: imsv(8), d: imsv(9), p: imsv(10)},
   models: {ifs: model("ecmwf_ifs025"; $om[0]), gfs: model("gfs_seamless"; $om[0])} }' > $OUT
 rm -rf $T
-# IMS COSMO-IL, ECMWF-IL (rain_picture_fetch.sh) and ICON-IL (icon_il_fetch.sh, 3-hour maps to 90 h) rain read from IMS pictures,
+# IMS COSMO-IL and ICON-IL (il_rain_fetch.sh, 3-hour maps to 90 h, since 2026-12-15 also for COSMO) and ECMWF-IL (rain_picture_fetch.sh,
+# the 6-hour ecRainForecast.png) rain read from IMS pictures,
 # added as .cosmo, .imsec, .iconil; the page shows them as sources for rain. DWD ICON from Open-Meteo dropped 2026-12-15 (owner).
-for pm in cosmo:cosmo ec:imsec iconil:iconil; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
-  if [[ $m == iconil ]]; then zsh ${0:A:h}/icon_il_fetch.sh "$tmp" >&2; else zsh ${0:A:h}/rain_picture_fetch.sh $m "$tmp" >&2; fi; if (( $? == 0 )); then jq -c --slurpfile c "$tmp" --arg k $key '. + {($k): $c[0]}' $OUT > $OUT.tmp && mv $OUT.tmp $OUT; fi; rm -f "$tmp"; done
+for pm in cosmo3:cosmo ec:imsec icon3:iconil; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
+  if [[ $m == *3 ]]; then zsh ${0:A:h}/il_rain_fetch.sh ${m%3} "$tmp" >&2; else zsh ${0:A:h}/rain_picture_fetch.sh $m "$tmp" >&2; fi; if (( $? == 0 )); then jq -c --slurpfile c "$tmp" --arg k $key '. + {($k): $c[0]}' $OUT > $OUT.tmp && mv $OUT.tmp $OUT; fi; rm -f "$tmp"; done
 echo "wrote $OUT ($(wc -c < $OUT | tr -d ' ') bytes)"

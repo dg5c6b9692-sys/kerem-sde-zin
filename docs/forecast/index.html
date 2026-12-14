@@ -35,6 +35,8 @@ canvas#map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .zm{right:10px;bottom:46px;flex-direction:column}
 .leg{position:absolute;left:10px;bottom:10px;background:rgba(8,18,32,.82);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 10px 5px;font-size:12px;color:var(--mute);width:min(270px,calc(100% - 70px));backdrop-filter:blur(6px)}
 .leg .bar{height:8px;border-radius:4px;margin:4px 0 2px}
+.leg .rsteps{display:flex;height:9px;margin:4px 0 2px;border-radius:3px;overflow:hidden}.leg .rsteps i{flex:1}
+.leg .rlab{display:flex;color:var(--ink);font-size:10.5px}.leg .rlab span{flex:1;white-space:nowrap}
 .leg .ticks{display:flex;justify-content:space-between;color:var(--ink);font-size:11.5px}
 .attr{position:absolute;right:6px;bottom:4px;font-size:10.5px;color:#dbe7f3;text-shadow:0 0 3px #000}
 .attr a{color:#dbe7f3}
@@ -139,6 +141,11 @@ const wx=lon=>(lon+180)/360*WS, wy=lat=>{const r=lat*Math.PI/180;return(1-Math.l
 const lonOf=x=>x/WS*360-180, latOf=y=>Math.atan(Math.sinh(Math.PI*(1-2*y/WS)))*180/Math.PI;
 const toS=(lat,lon)=>[(wx(lon)-view.x)*view.k,(wy(lat)-view.y)*view.k];
 const fromS=(sx,sy)=>[latOf(sy/view.k+view.y),lonOf(sx/view.k+view.x)];
+/* rain colours: the same steps as weather1.live (mm, from 0.1 up), solid colour per step, nothing under 0.1 mm */
+const RAIN_L=[.1,.2,.7,1.2,2,4,6,9,13,18,24,30,40,50,60,70,80,100,120,140,160,180,200,225,250,300,350,400,450,500];
+const RAIN_C=[[0,233,255],[0,150,255],[0,17,255],[0,0,255],[8,236,0],[1,195,23],[0,189,26],[255,255,0],[255,138,0],[255,129,0],[252,3,0],[205,49,0],[225,25,83],[245,0,166],[234,15,188],[224,30,211],[213,44,233],[202,59,255],[213,98,255],[223,136,255],[234,175,255],[244,213,255],[255,252,255],[241,239,241],[228,226,228],[214,213,214],[200,200,200],[167,196,189],[135,191,178],[102,187,167]];
+function rainC(v){if(v==null||v<RAIN_L[0])return null;let i=0;while(i<RAIN_L.length-1&&v>=RAIN_L[i+1])i++;return RAIN_C[i]}
+function colOf(k,spr,v,R,lo,hi){return k==='p'&&!spr?rainC(v):ramp(R,(v-lo)/(hi-lo))}
 function ramp(stops,v){v=Math.max(0,Math.min(1,v));for(let i=1;i<stops.length;i++)if(v<=stops[i][0]){const a=stops[i-1],b=stops[i],t=(v-a[0])/(b[0]-a[0]||1);const ca=hx(a[1]),cb=hx(b[1]);return[ca[0]+(cb[0]-ca[0])*t,ca[1]+(cb[1]-ca[1])*t,ca[2]+(cb[2]-ca[2])*t]}return hx(stops[stops.length-1][1])}
 const hxc={};function hx(h){return hxc[h]||(hxc[h]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)))}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -194,8 +201,8 @@ function draw(){if(!D||!TL||W<2||H<2)return;cx.setTransform(DPR,0,0,DPR,0,0);cx.
  const k=st.v,s=st.s,f=field(s,k,st.ti),vd=VARS[k],spr=s==='spr',R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi;
  for(let j=0;j<oh;j++){const lat=latOf((j*B+B/2)/view.k+view.y);for(let i=0;i<ow;i++){const lon=lonOf((i*B+B/2)/view.k+view.x);
   let v=f.fine?fineVal(f,lat,lon,f.fine):gridVal(f.grid,lat,lon);if(v==null)continue;let a=st.op;
-  if(f.fine)a*=imsAlpha(f,lat,lon);if(k==='p'&&!spr){if(v<.1)continue;a*=Math.min(1,.35+v/2)}if(a<=0)continue;
-  const c=ramp(R,(v-lo)/(hi-lo)),o=(j*ow+i)*4;px[o]=c[0];px[o+1]=c[1];px[o+2]=c[2];px[o+3]=a*255}}
+  if(f.fine)a*=imsAlpha(f,lat,lon);if(a<=0)continue;
+  const c=colOf(k,spr,v,R,lo,hi);if(!c)continue;if(k==='p'&&!spr)a=Math.min(1,a+.2);const o=(j*ow+i)*4;px[o]=c[0];px[o+1]=c[1];px[o+2]=c[2];px[o+3]=a*255}}
  ox.putImageData(id,0,0);cx.imageSmoothingEnabled=true;cx.drawImage(off,0,0,ow*B,oh*B);
  if(sat)tiles('ref');
  if(k==='w'&&!spr&&s!=='avg')arrows(s);
@@ -243,6 +250,8 @@ function niceStep(x){const p=10**Math.floor(Math.log10(x)),f=x/p;return(f<1.5?1:
 function segs(){$('#segV').innerHTML=Object.entries(VARS).map(([k,v])=>'<button data-v="'+k+'" aria-pressed="'+(st.v===k)+'">'+v.n+'</button>').join('');
  $('#segS').innerHTML=SRC.map(([k,n])=>'<button data-s="'+k+'" aria-pressed="'+(st.s===k)+'"><span class="lg">'+n+'</span><span class="sh">'+SH[k]+'</span></button>').join('')}
 function legend(){const k=st.v,vd=VARS[k],spr=st.s==='spr',R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi;
+ if(k==='p'&&!spr){const n=17;
+  $('#leg').innerHTML='<span class="sh">Rain, 6 h (mm) · '+esc(SH[st.s])+'</span><span class="lg">'+esc(SRC.find(s=>s[0]===st.s)[1])+', rain in 6 hours (mm)</span><div class="rsteps">'+RAIN_C.slice(0,n).map((c,i)=>'<i style="background:rgb('+c.join(',')+')" title="'+RAIN_L[i]+' mm"></i>').join('')+'</div><div class="rlab">'+RAIN_L.slice(0,n).map((l,i)=>'<span>'+(i%2?'':l)+'</span>').join('')+'</div>';return}
  const g='linear-gradient(90deg,'+R.map(s=>s[1]+' '+s[0]*100+'%').join(',')+')';const t=[0,.25,.5,.75,1].map(f=>+(lo+(hi-lo)*f).toFixed(0));
  $('#leg').innerHTML='<span class="sh">'+esc(vd.n)+' ('+esc(vd.u)+') · '+esc(SH[st.s])+'</span><span class="lg">'+(spr?'Models disagree: highest minus lowest of the three, ':(st.s==='ims'?'IMS forecast, spread between its 175 places, ':esc(SRC.find(s=>s[0]===st.s)[1])+', '))+esc(vd.n.toLowerCase())+' ('+esc(vd.u)+')</span><div class="bar" style="background:'+g+'"></div><div class="ticks">'+t.map(x=>'<span>'+x+'</span>').join('')+'</div>'}
 function setT(i){st.ti=Math.max(0,Math.min(D.times.length-1,i));const d=tDate(D.times[st.ti]),u=st.v==='h'?'':' '+VARS[st.v].u;
@@ -254,7 +263,7 @@ function setT(i){st.ti=Math.max(0,Math.min(D.times.length-1,i));const d=tDate(D.
 function renderTL(){const k=st.v,spr=st.s==='spr',vd=VARS[k],R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi,past=new Date(Date.now()-6*3600e3);
  const vals=D.times.map((_,i)=>valAt(st.s,k,i,st.pt.lat,st.pt.lon)),fin=vals.filter(v=>v!=null),vmax=Math.max(...fin),vmin=(k==='p'||spr)?0:Math.min(...fin);
  const groups=[];D.times.forEach((t,i)=>{const d=tDate(t),key=d.toDateString();let g=groups[groups.length-1];if(!g||g.key!==key){g={key:key,d:d,c:[]};groups.push(g)}g.c.push(i)});
- $('#days').innerHTML=groups.map(g=>'<div class="day"><span class="dl">'+DAYS[g.d.getDay()]+' '+g.d.getDate()+'</span><div class="cells">'+g.c.map(i=>{const v=vals[i],c=v==null?[60,70,80]:ramp(R,(v-lo)/(hi-lo)),hgt=v==null?10:Math.max(12,Math.min(100,(v-vmin)/((vmax-vmin)||1)*100));
+ $('#days').innerHTML=groups.map(g=>'<div class="day"><span class="dl">'+DAYS[g.d.getDay()]+' '+g.d.getDate()+'</span><div class="cells">'+g.c.map(i=>{const v=vals[i],c=(v==null?null:colOf(k,spr,v,R,lo,hi))||[60,70,80],hgt=v==null?10:Math.max(12,Math.min(100,(v-vmin)/((vmax-vmin)||1)*100));
   return '<div class="cell'+(tDate(D.times[i])<past?' past':'')+'" data-i="'+i+'" title="'+esc(tFmt(D.times[i])+': '+fmt(v,k))+'" style="height:'+hgt.toFixed(0)+'%;background:rgb('+c.map(Math.round).join(',')+')"></div>'}).join('')+'</div></div>').join('');
  $('#days').setAttribute('aria-valuemin',0);$('#days').setAttribute('aria-valuemax',D.times.length-1)}
 function tlAt(e){let best=null,bd=1e9;$('#days').querySelectorAll('.cell').forEach(c=>{const r=c.getBoundingClientRect(),d=Math.abs(e.clientX-(r.left+r.width/2));if(d<bd){bd=d;best=c}});if(best&&+best.dataset.i!==st.ti)setT(+best.dataset.i)}

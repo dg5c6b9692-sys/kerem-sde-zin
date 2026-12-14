@@ -53,6 +53,8 @@ canvas#map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .cell{flex:1;border-radius:3px;min-height:3px;opacity:.55}
 .cell.on{opacity:1;outline:2px solid #fff;outline-offset:1px}
 .cell.past{opacity:.25}
+.cell.nd{background:transparent!important;outline:1px dashed #4a5d75;outline-offset:-1px;opacity:.7}
+.cell.nd.on{outline:2px dashed #fff;outline-offset:1px;opacity:1}
 #tlab{font:600 15px/1.2 Outfit,sans-serif;white-space:nowrap;text-align:right;min-width:7.5em}
 #tlab small{display:block;font:500 12px Inter,sans-serif;color:var(--mute)}
 #tip{position:absolute;pointer-events:none;background:#04121f;border:1px solid var(--sky);border-radius:8px;padding:4px 8px;font-size:13px;display:none;white-space:nowrap}
@@ -273,7 +275,7 @@ function legend(){const k=st.v,vd=VARS[k],spr=st.s==='spr',R=spr?RAMP.s:RAMP[k],
  const g='linear-gradient(90deg,'+R.map(s=>s[1]+' '+s[0]*100+'%').join(',')+')';const t=[0,.25,.5,.75,1].map(f=>+(lo+(hi-lo)*f).toFixed(0));
  $('#leg').innerHTML='<span class="sh">'+esc(vd.n)+' ('+esc(vd.u)+') · '+esc(SH[st.s])+'</span><span class="lg">'+(spr?'Models disagree: ECMWF IFS minus NOAA GFS (absolute), ':(st.s==='ims'?'IMS forecast, spread between its 175 places, ':esc(SRC.find(s=>s[0]===st.s)[1])+', '))+esc(vd.n.toLowerCase())+' ('+esc(vd.u)+')</span><div class="bar" style="background:'+g+'"></div><div class="ticks">'+t.map(x=>'<span>'+x+'</span>').join('')+'</div>'}
 function setT(i){st.ti=Math.max(0,Math.min(D.times.length-1,i));const d=tDate(D.times[st.ti]),u=st.v==='h'?'':' '+VARS[st.v].u;
- $('#tlab').innerHTML=esc(DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()])+' · '+String(d.getHours()).padStart(2,'0')+':00<small>'+esc(fmt(valAt(st.s,st.v,st.ti,st.pt.lat,st.pt.lon),st.v)+u+' at '+st.pt.n)+'</small>';
+ $('#tlab').innerHTML=esc(DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()])+' · '+String(d.getHours()).padStart(2,'0')+':00<small>'+esc(tlTxt(u))+'</small>';
  const days=$('#days');days.setAttribute('aria-valuenow',st.ti);days.setAttribute('aria-valuetext',tFmt(D.times[st.ti]));
  days.querySelectorAll('.cell').forEach(c=>c.classList.toggle('on',+c.dataset.i===st.ti));days.querySelectorAll('.day').forEach(dd=>dd.classList.toggle('on',dd.querySelector('.cell.on')!=null));
  draw();panel()}
@@ -282,7 +284,7 @@ function renderTL(){const k=st.v,spr=st.s==='spr',vd=VARS[k],R=spr?RAMP.s:RAMP[k
  const vals=D.times.map((_,i)=>valAt(st.s,k,i,st.pt.lat,st.pt.lon)),fin=vals.filter(v=>v!=null),vmax=Math.max(...fin),vmin=(k==='p'||spr)?0:Math.min(...fin);
  const groups=[];D.times.forEach((t,i)=>{const d=tDate(t),key=d.toDateString();let g=groups[groups.length-1];if(!g||g.key!==key){g={key:key,d:d,c:[]};groups.push(g)}g.c.push(i)});
  $('#days').innerHTML=groups.map(g=>'<div class="day"><span class="dl">'+DAYS[g.d.getDay()]+' '+g.d.getDate()+'</span><div class="cells">'+g.c.map(i=>{const v=vals[i],c=(v==null?null:colOf(k,spr,v,R,lo,hi))||[60,70,80],hgt=v==null?10:Math.max(12,Math.min(100,(v-vmin)/((vmax-vmin)||1)*100));
-  return '<div class="cell'+(tDate(D.times[i])<past?' past':'')+'" data-i="'+i+'" title="'+esc(tFmt(D.times[i])+': '+fmt(v,k))+'" style="height:'+hgt.toFixed(0)+'%;background:rgb('+c.map(Math.round).join(',')+')"></div>'}).join('')+'</div></div>').join('');
+  return '<div class="cell'+(tDate(D.times[i])<past?' past':'')+(v==null?' nd':'')+'" data-i="'+i+'" title="'+esc(tFmt(D.times[i])+': '+(v==null?'no '+SH[st.s]+' data':fmt(v,k)))+'" style="height:'+hgt.toFixed(0)+'%;background:rgb('+c.map(Math.round).join(',')+')"></div>'}).join('')+'</div></div>').join('');
  $('#days').setAttribute('aria-valuemin',0);$('#days').setAttribute('aria-valuemax',D.times.length-1)}
 function tlAt(e){let best=null,bd=1e9;$('#days').querySelectorAll('.cell').forEach(c=>{const r=c.getBoundingClientRect(),d=Math.abs(e.clientX-(r.left+r.width/2));if(d<bd){bd=d;best=c}});if(best&&+best.dataset.i!==st.ti)setT(+best.dataset.i)}
 let tlDrag=false;
@@ -296,7 +298,12 @@ function save(){try{localStorage.setItem('fcmap-v1',JSON.stringify({v:st.v,s:st.
 function refresh(){segs();legend();renderTL();setT(st.ti);save()}
 $('#segV').onclick=e=>{const b=e.target.closest('button');if(b){st.v=b.dataset.v;refresh()}};
 $('#segS').onclick=e=>{const b=e.target.closest('button');if(b){st.s=b.dataset.s;refresh()}};
-let timer=null;$('#play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('#play').textContent='▶';return}$('#play').textContent='❚❚';timer=setInterval(()=>setT(st.ti+1>=D.times.length?0:st.ti+1),900)};
+/* play steps only through the times the chosen model has (COSMO-IL and ICON-IL end at +90 h, ECMWF-IL at +120 h) */
+function hasT(i){return valAt(st.s,st.v,i,st.pt.lat,st.pt.lon)!=null}
+function nextT(){const n=D.times.length;for(let s=1;s<=n;s++){const i=(st.ti+s)%n;if(hasT(i))return i}return st.ti+1>=n?0:st.ti+1}
+function tlTxt(u){const v=valAt(st.s,st.v,st.ti,st.pt.lat,st.pt.lon);if(v!=null)return fmt(v,st.v)+u+' at '+st.pt.n;
+ const C=PIC[st.s]?D[PIC[st.s]]:null;return 'no '+SH[st.s]+' data at this time'+(C&&C.t.length?' (it runs to '+tFmt(C.t[C.t.length-1])+')':'')}
+let timer=null;$('#play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('#play').textContent='▶';return}$('#play').textContent='❚❚';timer=setInterval(()=>setT(nextT()),900)};
 function fit(){const a=[29.0,33.0],b=[34.5,36.0],x0=wx(a[1]),x1=wx(b[1]),y0=wy(b[0]),y1=wy(a[0]);view.k=Math.min(W/(x1-x0),(H-30)/(y1-y0));view.x=(x0+x1)/2-W/2/view.k;view.y=(y0+y1)/2-(H/2)/view.k}
 function zoom(f,sx=W/2,sy=H/2){const nk=Math.max(.025,Math.min(8,view.k*f)),wxp=sx/view.k+view.x,wyp=sy/view.k+view.y;view.k=nk;view.x=wxp-sx/nk;view.y=wyp-sy/nk;draw()}
 $('#zin').onclick=()=>zoom(1.5);$('#zout').onclick=()=>zoom(1/1.5);$('#zfit').onclick=()=>{fit();draw()};

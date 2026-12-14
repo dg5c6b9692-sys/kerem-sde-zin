@@ -182,7 +182,7 @@ function imsAlpha(f,lat,lon){const d=fineVal(f,lat,lon,f.dist);if(d==null)return
 /* ---------- drawing ---------- */
 let off=document.createElement('canvas'),ox=off.getContext('2d');
 /* map tiles: the bundled zoom-9 set, and on the website also live tiles at the zoom that is shown (sharp when zoomed in) */
-const LIVE={img:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',ref:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',osm:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',he:'https://israelhiking.osm.org.il/Hebrew/Tiles/{z}/{x}/{y}.png'};
+const LIVE={img:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',ref:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',cyc:'https://a.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',osm:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',he:'https://israelhiking.osm.org.il/Hebrew/Tiles/{z}/{x}/{y}.png'};
 const live=new Map();
 /* Hebrew tiles: white, grey hill shading and grid lines made transparent (owner: "erase the white from the Israel map"), so the world map shows under them; names, roads, water and colours stay */
 function heImg(im){if(im._c)return im._c;try{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.drawImage(im,0,0);const d=g.getImageData(0,0,c.width,c.height),p=d.data;
@@ -201,10 +201,10 @@ function tiles(l){const zs=Math.round(Z+Math.log2(view.k*DPR));
  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const key=l+z+'/'+x+'/'+y;let im=live.get(key);
   if(!im){im=new Image();if(l==='he')im.crossOrigin='anonymous';im.onload=()=>requestAnimationFrame(draw);im.src=LIVE[l].replace('{z}',z).replace('{x}',x).replace('{y}',y);live.set(key,im);if(live.size>600)live.delete(live.keys().next().value)}
   if(im.complete&&im.naturalWidth)cx.drawImage(l==='he'?heImg(im):im,(x*span-view.x)*view.k,(y*span-view.y)*view.k,s+.5,s+.5)}}
-function attr(){$('#attr').innerHTML=st.lay==='osm'?'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Hebrew map: <a href="https://israelhiking.osm.org.il">Israel Hiking Map</a>':'Imagery © Esri'}
+function attr(){$('#attr').innerHTML=st.lay==='osm'?'Map <a href="https://www.cyclosm.org">CyclOSM</a> · data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors':'Imagery © Esri'}
 function draw(){if(!D||!TL||W<2||H<2)return;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#06101c';cx.fillRect(0,0,W,H);
  const sat=st.lay==='sat';
- if(sat)tiles('img');else{tiles('osm');tiles('he')}
+ if(sat)tiles('img');else{tiles('cyc')}
  cx.fillStyle=sat?'rgba(4,12,22,.28)':'rgba(4,12,22,.08)';cx.fillRect(0,0,W,H);
  // forecast layer
  const B=4,ow=Math.ceil(W/B),oh=Math.ceil(H/B);off.width=ow;off.height=oh;const id=ox.createImageData(ow,oh),px=id.data;
@@ -313,14 +313,14 @@ segs();
 /* ---------- load ---------- */
 Promise.all([fetch('tiles/tiles.json').then(r=>r.json()),fetch(SITE?'../data/forecast.json':'data.json').then(r=>r.json())]).then(([t,d])=>{TL=t;D=d;
  const ld=(key,src)=>{const im=new Image();im.onload=()=>requestAnimationFrame(draw);im.src=src;imgs[key]=im};
- for(let x=t.x0;x<=t.x1;x++)for(let y=t.y0;y<=t.y1;y++)for(const[p,e]of[['img','jpg'],['ref','png'],['osm','png']])ld(p+'_'+x+'_'+y,'tiles/'+p+'_'+x+'_'+y+'.'+e);
- if(t.wide){const w=t.wide;for(let x=w.x0;x<=w.x1;x++)for(let y=w.y0;y<=w.y1;y++)for(const[p,e]of[['img','jpg'],['ref','png'],['osm','png']])ld(p+'6_'+x+'_'+y,'tiles/'+p+'6_'+x+'_'+y+'.'+e)}
+ for(let x=t.x0;x<=t.x1;x++)for(let y=t.y0;y<=t.y1;y++)for(const[p,e]of[['img','jpg'],['ref','png'],['cyc','png']])ld(p+'_'+x+'_'+y,'tiles/'+p+'_'+x+'_'+y+'.'+e);
+ if(t.wide){const w=t.wide;for(let x=w.x0;x<=w.x1;x++)for(let y=w.y0;y<=w.y1;y++)for(const[p,e]of[['img','jpg'],['ref','png'],['cyc','png']])ld(p+'6_'+x+'_'+y,'tiles/'+p+'6_'+x+'_'+y+'.'+e)}
  (t.he||[]).forEach(k=>ld('he_'+k,'tiles/he_'+k+'.png'));
  const now=new Date();let ti=D.times.findIndex(s=>tDate(s)>now);ti=ti<=0?0:ti-1;
  $('#msg').remove();attr();
  const iss=D.issued.replace(/ IST| IDT/,'').split(' ');
  $('#hsub').innerHTML='<span class="sh">IMS issued '+esc(iss[2]+' '+iss[1]+' '+(iss[3]||'').slice(0,5))+' · collected '+esc(D.made.slice(11,16))+'</span><span class="lg">IMS official forecast for <b>175 places</b>, spread across the map, against <b>ECMWF IFS</b>, <b>DWD ICON</b> and <b>NOAA GFS</b>. IMS issued '+esc(iss[2]+' '+iss[1]+' '+(iss[3]||'').slice(0,5))+'; data collected '+esc(D.made)+'.</span>';
- $('#about').innerHTML=['IMS: the official Israel Meteorological Service forecast for 175 places, every 6 hours for a week (public IMS data). Between the places the map interpolates by distance; temperature is corrected for height (6.5 °C per km) using the model ground height, and the layer fades out more than 30 km from the nearest place.','Models: ECMWF IFS (0.25°), DWD ICON (global/European, not IMS\'s own ICON-IL) and NOAA GFS, from Open-Meteo, on a 0.15° grid over the same area as the IMS COSMO maps (29.0–34.5° N, 33.0–36.0° E). IMS shows its own ICON-IL and COSMO-IL only as pictures, so their numbers are not available here.','Rain is the total of the 6 hours up to each time. Wind is at 10 m, in km/h; arrows point where the wind blows to.','The data is a snapshot from '+esc(D.made)+'; run scripts/forecast_map_fetch.sh and publish again to update.','Map: Esri World Imagery and reference layer; street map © OpenStreetMap contributors, Hebrew names from Israel Hiking Map.'].map(s=>'<li>'+s+'</li>').join('');
+ $('#about').innerHTML=['IMS: the official Israel Meteorological Service forecast for 175 places, every 6 hours for a week (public IMS data). Between the places the map interpolates by distance; temperature is corrected for height (6.5 °C per km) using the model ground height, and the layer fades out more than 30 km from the nearest place.','Models: ECMWF IFS (0.25°), DWD ICON (global/European, not IMS\'s own ICON-IL) and NOAA GFS, from Open-Meteo, on a 0.15° grid over the same area as the IMS COSMO maps (29.0–34.5° N, 33.0–36.0° E). IMS shows its own ICON-IL and COSMO-IL only as pictures, so their numbers are not available here.','Rain is the total of the 6 hours up to each time. Wind is at 10 m, in km/h; arrows point where the wind blows to.','The data is a snapshot from '+esc(D.made)+'; run scripts/forecast_map_fetch.sh and publish again to update.','Map: Esri World Imagery and reference layer; street map CyclOSM (open source, light with hill shading, like mapy.com), data © OpenStreetMap contributors.'].map(s=>'<li>'+s+'</li>').join('');
  legend();renderTL();setT(ti)}).catch(e=>{($('#msg')||$('#hsub')).textContent='Could not load the forecast: '+e.message+' '+(e.stack||'').split('\n')[0]});
 }
 </script>

@@ -156,12 +156,14 @@ const fmt=(v,k)=>v==null||isNaN(v)?'–':(VARS[k].f?v.toFixed(1):Math.round(v))+
 
 /* ---------- fields ---------- */
 const G=()=>D.grid;
-function gridVal(arr,lat,lon){const g=G(),fy=(lat-g.lat0)/g.step,fx=(lon-g.lon0)/g.step;if(fx<0||fy<0||fx>g.nx-1||fy>g.ny-1)return null;const i=Math.min(g.nx-2,Math.floor(fx)),j=Math.min(g.ny-2,Math.floor(fy)),a=fx-i,b=fy-j,q=(jj,ii)=>arr[jj*g.nx+ii];const v00=q(j,i),v01=q(j,i+1),v10=q(j+1,i),v11=q(j+1,i+1);if([v00,v01,v10,v11].some(v=>v==null))return null;return(v00*(1-a)+v01*a)*(1-b)+(v10*(1-a)+v11*a)*b}
+/* model values: the fine Israel grid first, else the coarse outer grid over the region (D.outer) */
+function mVal(f,lat,lon){const v=gridVal(f.grid,lat,lon);if(v!=null||!f.grid2)return v;return gridVal(f.grid2,lat,lon,D.outer.grid)}
+function gridVal(arr,lat,lon,gg){const g=gg||G(),fy=(lat-g.lat0)/g.step,fx=(lon-g.lon0)/g.step;if(fx<0||fy<0||fx>g.nx-1||fy>g.ny-1)return null;const i=Math.min(g.nx-2,Math.floor(fx)),j=Math.min(g.ny-2,Math.floor(fy)),a=fx-i,b=fy-j,q=(jj,ii)=>arr[jj*g.nx+ii];const v00=q(j,i),v01=q(j,i+1),v10=q(j+1,i),v11=q(j+1,i+1);if([v00,v01,v10,v11].some(v=>v==null))return null;return(v00*(1-a)+v01*a)*(1-b)+(v10*(1-a)+v11*a)*b}
 const cache=new Map();
 function field(s,k,ti){const key=s+k+ti;if(cache.has(key))return cache.get(key);let f;
- if(s==='avg'||s==='spr'){const A=['ifs','icon','gfs'].map(m=>D.models[m][k][ti]);
-  f=A[0].map((_,i)=>{const v=A.map(a=>a[i]);if(k==='d')return null;return s==='avg'?(v[0]+v[1]+v[2])/3:Math.max(...v)-Math.min(...v)});f={grid:f}}
- else if(s==='ims')f=imsField(k,ti);else f={grid:D.models[s][k][ti]};
+ const comb=M=>{const A=['ifs','icon','gfs'].map(m=>M[m][k][ti]);return A[0].map((_,i)=>{const v=A.map(a=>a[i]);if(k==='d'||v.some(x=>x==null))return null;return s==='avg'?(v[0]+v[1]+v[2])/3:Math.max(...v)-Math.min(...v)})};
+ if(s==='avg'||s==='spr')f={grid:comb(D.models),grid2:D.outer?comb(D.outer.models):null};
+ else if(s==='ims')f=imsField(k,ti);else f={grid:D.models[s][k][ti],grid2:D.outer?D.outer.models[s][k][ti]:null};
  cache.set(key,f);return f}
 /* IMS: inverse-distance interpolation of the 175 places onto a 0.05 degree grid; temperature moved to sea level (6.5 C/km) and back to the ground height */
 const FG={lat0:29.5,lon0:34.25,step:.05,ny:77,nx:34};
@@ -174,33 +176,37 @@ function imsField(k,ti){const P=D.ims.pts,V=D.ims[k][ti],out=new Float32Array(FG
   out[j*FG.nx+i]=dir?(Math.atan2(sv,su)*180/Math.PI+360)%360:(sv/sw-(lapse?.0065*Math.max(0,e):0));dist[j*FG.nx+i]=dmin}
  return{fine:out,dist}}
 function fineVal(f,lat,lon,arr){const fy=(lat-FG.lat0)/FG.step,fx=(lon-FG.lon0)/FG.step;if(fx<0||fy<0||fx>FG.nx-1||fy>FG.ny-1)return null;const i=Math.min(FG.nx-2,Math.floor(fx)),j=Math.min(FG.ny-2,Math.floor(fy)),a=fx-i,b=fy-j,q=(jj,ii)=>arr[jj*FG.nx+ii];return(q(j,i)*(1-a)+q(j,i+1)*a)*(1-b)+(q(j+1,i)*(1-a)+q(j+1,i+1)*a)*b}
-function valAt(s,k,ti,lat,lon){const f=field(s,k,ti);return f.fine?fineVal(f,lat,lon,f.fine):gridVal(f.grid,lat,lon)}
+function valAt(s,k,ti,lat,lon){const f=field(s,k,ti);return f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon)}
 function imsAlpha(f,lat,lon){const d=fineVal(f,lat,lon,f.dist);if(d==null)return 0;return d<30?1:d>55?0:1-(d-30)/25}
 
 /* ---------- drawing ---------- */
 let off=document.createElement('canvas'),ox=off.getContext('2d');
 /* map tiles: the bundled zoom-9 set, and on the website also live tiles at the zoom that is shown (sharp when zoomed in) */
-const LIVE={img:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',ref:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',osm:'https://tile.openstreetmap.org/{z}/{x}/{y}.png'};
+const LIVE={img:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',ref:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',osm:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',he:'https://israelhiking.osm.org.il/Hebrew/Tiles/{z}/{x}/{y}.png'};
 const live=new Map();
-function tiles(l){const ts=256*view.k;
- for(let x=TL.x0;x<=TL.x1;x++)for(let y=TL.y0;y<=TL.y1;y++){const im=imgs[l+'_'+x+'_'+y];if(im&&im.complete&&im.naturalWidth)cx.drawImage(im,(x*256-view.x)*view.k,(y*256-view.y)*view.k,ts+.5,ts+.5)}
+function bundle(key,z,x,y){const im=imgs[key];if(!im||!im.complete||!im.naturalWidth)return;const s=256*2**(Z-z),k=view.k;cx.drawImage(im,(x*s-view.x)*k,(y*s-view.y)*k,s*k+.5,s*k+.5)}
+/* l = img (satellite), ref (names on satellite), osm (street map), he (Hebrew street map from Israel Hiking Map: zoom 9 up, Israel only, drawn over osm) */
+function tiles(l){const zs=Math.round(Z+Math.log2(view.k*DPR));
+ if(l!=='he'&&TL.wide&&zs<=8){const w=TL.wide;for(let x=w.x0;x<=w.x1;x++)for(let y=w.y0;y<=w.y1;y++)bundle(l+'6_'+x+'_'+y,6,x,y)}
+ if(l==='he'){if(zs>=8)(TL.he||[]).forEach(k=>{const p=k.split('_').map(Number);bundle('he_'+k,Z,p[0],p[1])})}
+ else if(zs>=7)for(let x=TL.x0;x<=TL.x1;x++)for(let y=TL.y0;y<=TL.y1;y++)bundle(l+'_'+x+'_'+y,Z,x,y);
  if(!SITE)return;
- const z=Math.max(6,Math.min(l==='osm'?16:15,Math.round(Z+Math.log2(view.k*DPR))));if(z<=Z)return;
+ const z=Math.max(3,Math.min(l==='img'||l==='ref'?15:16,zs));if(z===6||z===Z||(l==='he'&&z<10))return;
  const span=256*2**(Z-z),x0=Math.floor(view.x/span),x1=Math.floor((view.x+W/view.k)/span),y0=Math.floor(view.y/span),y1=Math.floor((view.y+H/view.k)/span);
  if((x1-x0+1)*(y1-y0+1)>80)return;const s=span*view.k;
  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const key=l+z+'/'+x+'/'+y;let im=live.get(key);
   if(!im){im=new Image();im.onload=()=>requestAnimationFrame(draw);im.src=LIVE[l].replace('{z}',z).replace('{x}',x).replace('{y}',y);live.set(key,im);if(live.size>600)live.delete(live.keys().next().value)}
   if(im.complete&&im.naturalWidth)cx.drawImage(im,(x*span-view.x)*view.k,(y*span-view.y)*view.k,s+.5,s+.5)}}
-function attr(){$('#attr').innerHTML=st.lay==='osm'?'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors':'Imagery © Esri'}
+function attr(){$('#attr').innerHTML=st.lay==='osm'?'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Hebrew map: <a href="https://israelhiking.osm.org.il">Israel Hiking Map</a>':'Imagery © Esri'}
 function draw(){if(!D||!TL||W<2||H<2)return;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#06101c';cx.fillRect(0,0,W,H);
  const sat=st.lay==='sat';
- tiles(sat?'img':'osm');
+ if(sat)tiles('img');else{tiles('osm');tiles('he')}
  cx.fillStyle=sat?'rgba(4,12,22,.28)':'rgba(4,12,22,.08)';cx.fillRect(0,0,W,H);
  // forecast layer
  const B=4,ow=Math.ceil(W/B),oh=Math.ceil(H/B);off.width=ow;off.height=oh;const id=ox.createImageData(ow,oh),px=id.data;
  const k=st.v,s=st.s,f=field(s,k,st.ti),vd=VARS[k],spr=s==='spr',R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi;
  for(let j=0;j<oh;j++){const lat=latOf((j*B+B/2)/view.k+view.y);for(let i=0;i<ow;i++){const lon=lonOf((i*B+B/2)/view.k+view.x);
-  let v=f.fine?fineVal(f,lat,lon,f.fine):gridVal(f.grid,lat,lon);if(v==null)continue;let a=st.op;
+  let v=f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon);if(v==null)continue;let a=st.op;
   if(f.fine)a*=imsAlpha(f,lat,lon);if(a<=0)continue;
   const c=colOf(k,spr,v,R,lo,hi);if(!c)continue;if(k==='p'&&!spr)a=Math.min(1,a+.2);const o=(j*ow+i)*4;px[o]=c[0];px[o+1]=c[1];px[o+2]=c[2];px[o+3]=a*255}}
  ox.putImageData(id,0,0);cx.imageSmoothingEnabled=true;cx.drawImage(off,0,0,ow*B,oh*B);
@@ -280,7 +286,7 @@ $('#segV').onclick=e=>{const b=e.target.closest('button');if(b){st.v=b.dataset.v
 $('#segS').onclick=e=>{const b=e.target.closest('button');if(b){st.s=b.dataset.s;refresh()}};
 let timer=null;$('#play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('#play').textContent='▶';return}$('#play').textContent='❚❚';timer=setInterval(()=>setT(st.ti+1>=D.times.length?0:st.ti+1),900)};
 function fit(){const a=[29.45,34.2],b=[33.35,35.95],x0=wx(a[1]),x1=wx(b[1]),y0=wy(b[0]),y1=wy(a[0]);view.k=Math.min(W/(x1-x0),(H-30)/(y1-y0));view.x=(x0+x1)/2-W/2/view.k;view.y=(y0+y1)/2-(H/2)/view.k}
-function zoom(f,sx=W/2,sy=H/2){const nk=Math.max(.3,Math.min(6,view.k*f)),wxp=sx/view.k+view.x,wyp=sy/view.k+view.y;view.k=nk;view.x=wxp-sx/nk;view.y=wyp-sy/nk;draw()}
+function zoom(f,sx=W/2,sy=H/2){const nk=Math.max(.025,Math.min(8,view.k*f)),wxp=sx/view.k+view.x,wyp=sy/view.k+view.y;view.k=nk;view.x=wxp-sx/nk;view.y=wyp-sy/nk;draw()}
 $('#zin').onclick=()=>zoom(1.5);$('#zout').onclick=()=>zoom(1/1.5);$('#zfit').onclick=()=>{fit();draw()};
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.offsetX,e.offsetY)},{passive:false});
 const ptrs=new Map();let drag=null,moved=false,pinch=null;
@@ -302,7 +308,10 @@ segs();
 
 /* ---------- load ---------- */
 Promise.all([fetch('tiles/tiles.json').then(r=>r.json()),fetch(SITE?'../data/forecast.json':'data.json').then(r=>r.json())]).then(([t,d])=>{TL=t;D=d;
- for(let x=t.x0;x<=t.x1;x++)for(let y=t.y0;y<=t.y1;y++)for(const[p,e]of[['img','jpg'],['ref','png'],['osm','png']]){const im=new Image();im.onload=()=>requestAnimationFrame(draw);im.src='tiles/'+p+'_'+x+'_'+y+'.'+e;imgs[p+'_'+x+'_'+y]=im}
+ const ld=(key,src)=>{const im=new Image();im.onload=()=>requestAnimationFrame(draw);im.src=src;imgs[key]=im};
+ for(let x=t.x0;x<=t.x1;x++)for(let y=t.y0;y<=t.y1;y++)for(const[p,e]of[['img','jpg'],['ref','png'],['osm','png']])ld(p+'_'+x+'_'+y,'tiles/'+p+'_'+x+'_'+y+'.'+e);
+ if(t.wide){const w=t.wide;for(let x=w.x0;x<=w.x1;x++)for(let y=w.y0;y<=w.y1;y++)for(const[p,e]of[['img','jpg'],['ref','png'],['osm','png']])ld(p+'6_'+x+'_'+y,'tiles/'+p+'6_'+x+'_'+y+'.'+e)}
+ (t.he||[]).forEach(k=>ld('he_'+k,'tiles/he_'+k+'.png'));
  const now=new Date();let ti=D.times.findIndex(s=>tDate(s)>now);ti=ti<=0?0:ti-1;
  $('#msg').remove();attr();
  const iss=D.issued.replace(/ IST| IDT/,'').split(' ');

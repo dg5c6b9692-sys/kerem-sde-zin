@@ -1,7 +1,7 @@
 name: Forecast every 6 h
 # Forecast map data (owner, 2026-12-14: "update all data every 6 hours and update the website and app").
 # IMS 175-place forecast + ECMWF IFS / ICON / GFS from Open-Meteo + IMS COSMO and IMS ECMWF rain read from the IMS pictures
-# (tools/rain_picture_fetch.sh reads them in WebKit, so this runs on macOS). Writes docs/data/forecast.json.
+# (tools/rain_picture_fetch.sh: WebKit on the Mac, tools/rain_picture_extract.py here on Linux; macOS runners were not available, 2026-12-14). Writes docs/data/forecast.json.
 on:
   schedule: [{cron: '40 1,7,13,19 * * *'}]
   workflow_dispatch:
@@ -12,17 +12,21 @@ concurrency:
   cancel-in-progress: false
 jobs:
   forecast:
-    runs-on: macos-latest
-    timeout-minutes: 40
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       TZ: Asia/Jerusalem
     steps:
       - uses: actions/checkout@v4
+      - run: sudo apt-get install -y -qq zsh >/dev/null
       - run: |
           cp docs/data/forecast.json "$RUNNER_TEMP/old.json"
           zsh tools/forecast_map_fetch.sh "$RUNNER_TEMP/new.json"
           # keep the last COSMO / ECMWF picture data when a picture could not be read this time
           jq -c --slurpfile o "$RUNNER_TEMP/old.json" '. + {cosmo: (.cosmo // $o[0].cosmo), imsec: (.imsec // $o[0].imsec)} | with_entries(select(.value != null))' "$RUNNER_TEMP/new.json" > docs/data/forecast.json
+          # checks: the pictures read and a checksum of each grid (compare with the Mac reader on the same picture)
+          for m in cosmo ec; do echo "$m picture $(md5sum < data/rainpic/$m/pic.png | cut -c1-12)"; done
+          echo "cosmo grid $(jq -c .cosmo.c docs/data/forecast.json | md5sum | cut -c1-12), ecmwf grid $(jq -c .imsec.c docs/data/forecast.json | md5sum | cut -c1-12)"
           jq -r '"made \(.made), IMS issued \(.issued), COSMO run \(.cosmo.run // "none"), ECMWF run \(.imsec.run // "none")"' docs/data/forecast.json
           git config user.name bot && git config user.email bot@noreply.github.com
           git add docs/data/forecast.json

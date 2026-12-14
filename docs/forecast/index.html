@@ -286,7 +286,7 @@ function renderTL(){const k=st.v,spr=st.s==='spr',vd=VARS[k],R=spr?RAMP.s:RAMP[k
  $('#days').setAttribute('aria-valuemin',0);$('#days').setAttribute('aria-valuemax',D.times.length-1)}
 function tlAt(e){let best=null,bd=1e9;$('#days').querySelectorAll('.cell').forEach(c=>{const r=c.getBoundingClientRect(),d=Math.abs(e.clientX-(r.left+r.width/2));if(d<bd){bd=d;best=c}});if(best&&+best.dataset.i!==st.ti)setT(+best.dataset.i)}
 let tlDrag=false;
-$('#days').addEventListener('pointerdown',e=>{if(!D)return;tlDrag=true;$('#days').setPointerCapture(e.pointerId);tlAt(e)});
+$('#days').addEventListener('pointerdown',e=>{if(!D)return;tlDrag=true;try{$('#days').setPointerCapture(e.pointerId)}catch(x){}tlAt(e)});
 $('#days').addEventListener('pointermove',e=>{if(tlDrag)tlAt(e)});
 $('#days').addEventListener('pointerup',()=>{tlDrag=false});
 $('#days').addEventListener('keydown',e=>{if(!D)return;if(e.key==='ArrowRight'){setT(st.ti+1);e.preventDefault()}if(e.key==='ArrowLeft'){setT(st.ti-1);e.preventDefault()}});

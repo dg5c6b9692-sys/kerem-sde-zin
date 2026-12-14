@@ -124,7 +124,7 @@ const $=s=>document.querySelector(s);
 new ResizeObserver(()=>document.documentElement.style.setProperty("--hh",document.querySelector("header").offsetHeight+"px")).observe(document.querySelector("header"));
 const SITE=/github\.io$/.test(location.hostname);if(SITE)$("#back").hidden=false;
 const VARS={t:{n:'Temperature',u:'°C',lo:0,hi:32,sp:6,f:1},p:{n:'Rain, 6 h',u:'mm',lo:0,hi:15,sp:8,f:1},w:{n:'Wind',u:'km/h',lo:0,hi:45,sp:20,f:0},h:{n:'Humidity',u:'%',lo:0,hi:100,sp:40,f:0}};
-const SRC=[['ims','IMS'],['cos','IMS COSMO'],['ecm','IMS ECMWF'],['ifs','ECMWF IFS'],['icon','DWD ICON'],['gfs','NOAA GFS'],['avg','Models average'],['spr','Where models disagree']];
+const SRC=[['cos','IMS COSMO'],['ecm','IMS ECMWF'],['ifs','ECMWF IFS'],['icon','DWD ICON'],['gfs','NOAA GFS'],['avg','Models average'],['spr','Where models disagree']];
 const SH={ims:"IMS",cos:"COSMO",ecm:"ECMWF",ifs:"IFS",icon:"ICON",gfs:"GFS",avg:"Average",spr:"Disagree"};
 const COL={ims:'#ff7a1a',cos:'#ffd23f',ecm:'#ff8fd0',ifs:'#4fb3e8',icon:'#7be08a',gfs:'#d9a4ff'};
 const NAME={ims:'IMS forecast',cos:'IMS COSMO',ecm:'IMS ECMWF',ifs:'ECMWF IFS',icon:'DWD ICON',gfs:'NOAA GFS'};
@@ -134,7 +134,7 @@ const RAMP={
  w:[[0,'#1f3e66'],[.25,'#2fa3b4'],[.5,'#9ad65a'],[.75,'#f3c23a'],[1,'#e0402f']],
  h:[[0,'#b4763c'],[.35,'#d9c26a'],[.6,'#5fc08a'],[1,'#2b6fd6']],
  s:[[0,'#2a2f45'],[.3,'#f3e27a'],[.65,'#f29434'],[1,'#d62b3c']]};
-const st={v:'t',s:'ims',ti:0,pt:{lat:30.8734,lon:34.8036,n:'Kerem Sde Zin',farm:true},op:.62,lay:'sat'};
+const st={v:'t',s:'ifs',ti:0,pt:{lat:30.8734,lon:34.8036,n:'Kerem Sde Zin',farm:true},op:.62,lay:'sat'};
 let D,TL,imgs={},cv=$('#map'),cx=cv.getContext('2d'),W=0,H=0,DPR=1,view={x:0,y:0,k:1};
 const Z=9,WS=256*2**Z;
 const wx=lon=>(lon+180)/360*WS, wy=lat=>{const r=lat*Math.PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*WS};
@@ -265,7 +265,7 @@ function niceStep(x){const p=10**Math.floor(Math.log10(x)),f=x/p;return(f<1.5?1:
 /* ---------- controls ---------- */
 const picOK=k=>!!(D&&D[PIC[k]]&&st.v==='p');
 function srcs(){return SRC.filter(([k])=>!PIC[k]||picOK(k))}
-function segs(){if(PIC[st.s]&&!picOK(st.s))st.s='ims';$('#segV').innerHTML=Object.entries(VARS).map(([k,v])=>'<button data-v="'+k+'" aria-pressed="'+(st.v===k)+'">'+v.n+'</button>').join('');
+function segs(){if(!SRC.some(x=>x[0]===st.s)||(PIC[st.s]&&!picOK(st.s)))st.s='ifs';$('#segV').innerHTML=Object.entries(VARS).map(([k,v])=>'<button data-v="'+k+'" aria-pressed="'+(st.v===k)+'">'+v.n+'</button>').join('');
  $('#segS').innerHTML=srcs().map(([k,n])=>'<button data-s="'+k+'" aria-pressed="'+(st.s===k)+'"><span class="lg">'+n+'</span><span class="sh">'+SH[k]+'</span></button>').join('')}
 function legend(){const k=st.v,vd=VARS[k],spr=st.s==='spr',R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi;
  if(k==='p'&&!spr){const n=17;

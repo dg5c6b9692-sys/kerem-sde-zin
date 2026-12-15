@@ -249,7 +249,12 @@ function draw(){if(!D||!TL||W<2||H<2)return;cx.setTransform(DPR,0,0,DPR,0,0);cx.
  if(s==='rad'){const im=RAD.img[D.times[st.ti]];if(im){const[a0,b0]=toS(RB[0][0],RB[1][1]),[a1,b1]=toS(RB[1][0],RB[0][1]);cx.globalAlpha=.9;cx.imageSmoothingEnabled=false;cx.drawImage(im,a0,b0,a1-a0,b1-b0);cx.imageSmoothingEnabled=true;cx.globalAlpha=1}}
  if(sat)tiles('ref');
  if(k==='w'&&!spr&&s!=='avg')arrows(s);
- labels();marker()}
+ labels();marker();blueDots()}
+/* blue dots (owner, 2026-12-15): Nir Yitzhak and Sde Boker */
+const BLUE=[[31.2372,34.3567,'Nir Yitzhak'],[30.8745,34.7865,'Sde Boker']];
+function blueDots(){cx.textAlign='left';cx.textBaseline='middle';cx.font='600 12px Inter,sans-serif';BLUE.forEach(([la,lo,n])=>{const[sx,sy]=toS(la,lo);if(sx<-20||sy<-20||sx>W+20||sy>H+20)return;
+ cx.lineWidth=2.5;cx.strokeStyle='#fff';cx.fillStyle='#1e6bff';cx.beginPath();cx.arc(sx,sy,5,0,7);cx.fill();cx.stroke();
+ cx.lineWidth=3;cx.strokeStyle='rgba(4,12,22,.85)';cx.strokeText(n,sx+10,sy);cx.fillStyle='#bcd6ff';cx.fillText(n,sx+10,sy)})}
 function arrows(s){const step=46;cx.strokeStyle='rgba(255,255,255,.85)';cx.lineWidth=1.4;
  for(let sy=step/2;sy<H;sy+=step)for(let sx=step/2;sx<W;sx+=step){const[la,lo]=fromS(sx,sy);const d=valAt(s,'d',st.ti,la,lo),w=valAt(s,'w',st.ti,la,lo);if(d==null||w==null)continue;if(s==='ims'&&imsAlpha(field('ims','w',st.ti),la,lo)<.5)continue;
   const a=(d+180)*Math.PI/180,L=8+Math.min(12,w/3),dx=Math.sin(a)*L,dy=-Math.cos(a)*L;cx.beginPath();cx.moveTo(sx-dx/2,sy-dy/2);cx.lineTo(sx+dx/2,sy+dy/2);

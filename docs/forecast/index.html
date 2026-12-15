@@ -64,6 +64,9 @@ canvas#map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .cell.nd.on{outline:2px dashed #fff;outline-offset:1px;opacity:1}
 /* date, time and the value at the chosen place, top left of the map (owner, 2026-12-15) */
 #tlab{position:absolute;top:10px;left:10px;max-width:calc(100% - 160px);background:rgba(8,18,32,.82);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 10px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;font:600 15px/1.2 Outfit,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tlab:empty{display:none}
+/* rain still to come at the chosen place: next 6, 12 and 24 hours from the chosen time (owner, 2026-12-15) */
+#tlab .acc{display:flex;gap:12px;margin-top:5px;padding-top:5px;border-top:1px solid rgba(255,255,255,.16)}#tlab .acc span{display:flex;flex-direction:column;align-items:center;line-height:1.15}#tlab .acc i{font:500 10.5px Inter,sans-serif;color:var(--mute);font-style:normal}#tlab .acc b{font:700 15px Outfit,sans-serif;color:#8fd0ff}#tlab .acc .u{justify-content:flex-end;font:500 11px Inter,sans-serif;color:var(--mute)}
+#pacc table{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0 12px}#pacc th{font-weight:500;color:var(--mute);text-align:right;padding:3px 4px;font-size:12px;white-space:nowrap;vertical-align:bottom}#pacc th:first-child{text-align:left}#pacc td{text-align:right;padding:4px;border-top:1px solid var(--line);font-weight:700}#pacc td:first-child{text-align:left;font-weight:500}#pacc td i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
 #tlab small{display:block;font:500 12px Inter,sans-serif;color:var(--mute)}
 #tip{position:absolute;pointer-events:none;background:#04121f;border:1px solid var(--sky);border-radius:8px;padding:4px 8px;font-size:13px;display:none;white-space:nowrap}
 #msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px}
@@ -125,6 +128,7 @@ a{color:var(--sky)}
   <div id="pfind"></div>
   <div class="sub" id="pnow"></div>
   <div class="rows" id="prows"></div>
+  <div id="pacc"></div>
   <svg id="chart" aria-label="The week at this place"></svg>
   <p class="note">The graph shows the whole week at this place. Tap the graph to jump to a time.</p>
   <details><summary>How this map is made</summary><ul id="about"></ul></details>
@@ -274,7 +278,7 @@ function marker(){const[sx,sy]=toS(st.pt.lat,st.pt.lon);cx.lineWidth=3;cx.stroke
 
 /* ---------- panel ---------- */
 function series(s,k){return D.times.map((_,ti)=>valAt(s,k,ti,st.pt.lat,st.pt.lon))}
-function panel(){const k=st.v,vd=VARS[k],p=st.pt;$('#pname').textContent=p.n;$('#pcoord').textContent=p.lat.toFixed(3)+', '+p.lon.toFixed(3)+(p.farm?' · the vineyard':'')+' · click the map to choose another place';
+function panel(){const k=st.v,vd=VARS[k],p=st.pt;$('#pacc').innerHTML='';$('#pname').textContent=p.n;$('#pcoord').textContent=p.lat.toFixed(3)+', '+p.lon.toFixed(3)+(p.farm?' · the vineyard':'')+' · click the map to choose another place';
  if(st.s==='rad'){const t=D.times[st.ti],hm=t.slice(11,16);$('#pnow').textContent='IMS rain radar, picture of '+hm;$('#prows').innerHTML='';$('#chart').innerHTML='';
   $('#pfind').innerHTML='<div class="find">IMS rain radar at <b>'+esc(hm)+'</b> ('+esc(radAgo(t))+'): colours show how hard it rains now, in mm per hour. The radar has no forecast: choose COSMO-IL, ICON-IL or Combined for the coming hours.</div>';
   $('#pmini').innerHTML='<span class="pn">IMS rain radar</span><span>picture of <b>'+esc(hm)+'</b> · '+esc(radAgo(t))+'</span><span style="opacity:.7">mm/h</span>';return}
@@ -282,6 +286,7 @@ function panel(){const k=st.v,vd=VARS[k],p=st.pt;$('#pname').textContent=p.n;$('
  const S=PS(),vals=S.map(s=>valAt(s,k,st.ti,p.lat,p.lon)),mx=Math.max(vd.hi,...vals.filter(v=>v!=null));
  $('#pmini').innerHTML='<span class="pn">'+esc(p.n)+(p.farm?' <small style="font-weight:400;opacity:.7">(tap the map for another place)</small>':'')+'</span>'+S.map((s,i)=>'<span><i style="background:'+COL[s]+'"></i>'+esc(SH[s])+' <b>'+fmt(vals[i],k)+'</b></span>').join('')+'<span style="opacity:.7">'+esc(vd.u)+'</span>';
  $('#prows').innerHTML=S.map((s,i)=>'<div class="row"><span class="k"><i style="background:'+COL[s]+'"></i>'+esc(NAME[s])+'</span><span class="tr"><i style="width:'+Math.max(0,Math.min(100,((vals[i]??0)-Math.min(0,vd.lo))/(mx-Math.min(0,vd.lo))*100))+'%;background:'+COL[s]+'"></i></span><b>'+fmt(vals[i],k)+'</b></div>').join('');
+ if(k==='p')$('#pacc').innerHTML='<table><tr><th>Rain in the next … (mm)<br>from '+esc(tFmt(D.times[st.ti]))+'</th>'+ACCN.map(n=>'<th>'+n+' h</th>').join('')+'</tr>'+S.map(s=>'<tr><td><i style="background:'+COL[s]+'"></i>'+esc(SH[s])+'</td>'+ACCN.map(n=>{const a=accum(s,n,st.ti);return '<td>'+(a==null?'–':fmt(a,'p'))+'</td>'}).join('')+'</tr>').join('')+'</table>';
  const all=S.map(s=>series(s,k));let best=null;all[0].forEach((_,ti)=>{const v=all.map(a=>a[ti]).filter(x=>x!=null);if(v.length<2)return;const g=Math.max(...v)-Math.min(...v);if(!best||g>best.g)best={g,ti}});
  const nx=all.slice(1).map(a=>a.filter(x=>x!=null)),avg=st.h3?all[0].map(()=>null):all[0].map((_,ti)=>{const v=[all[1][ti],all[2][ti]];return v.every(x=>x!=null)?(v[0]+v[1])/2:null});
  let diff=0,n=0;all[0].forEach((v,ti)=>{if(v!=null&&avg[ti]!=null){diff+=v-avg[ti];n++}});diff=n?diff/n:0;
@@ -314,8 +319,11 @@ function legend(){if(st.s==='rad'){$('#leg').innerHTML='<span class="sh">Radar (
   $('#leg').innerHTML='<span class="sh">Rain, '+(st.h3?3:6)+' h (mm) · '+esc(SH[st.s])+'</span><span class="lg">'+esc(SRC.find(s=>s[0]===st.s)[1])+', rain in '+(st.h3?3:6)+' hours (mm)</span><div class="rsteps">'+RAIN_C.slice(0,n).map((c,i)=>'<i style="background:rgb('+c.join(',')+')" title="'+RAIN_L[i]+' mm"></i>').join('')+'</div><div class="rlab">'+RAIN_L.slice(0,n).map((l,i)=>'<span>'+(i%2?'':l)+'</span>').join('')+'</div>';return}
  const g='linear-gradient(90deg,'+R.map(s=>s[1]+' '+s[0]*100+'%').join(',')+')';const t=[0,.25,.5,.75,1].map(f=>+(lo+(hi-lo)*f).toFixed(0));
  $('#leg').innerHTML='<span class="sh">'+esc(vd.n)+' ('+esc(vd.u)+') · '+esc(SH[st.s])+'</span><span class="lg">'+(spr?'Models disagree: ECMWF IFS minus NOAA GFS (absolute), ':(st.s==='ims'?'IMS forecast, spread between its 175 places, ':esc(SRC.find(s=>s[0]===st.s)[1])+', '))+esc(vd.n.toLowerCase())+' ('+esc(vd.u)+')</span><div class="bar" style="background:'+g+'"></div><div class="ticks">'+t.map(x=>'<span>'+x+'</span>').join('')+'</div>'}
+/* rain at the chosen place in the n hours after the chosen time (the windows that end after it, up to n hours later); null when the model does not reach that far */
+function accum(s,n,ti){const T=tDate(D.times[ti]);let sum=0,reach=0;for(let i=ti+1;i<D.times.length;i++){const h=(tDate(D.times[i])-T)/3600e3;if(h>n+.01)break;const v=valAt(s,'p',i,st.pt.lat,st.pt.lon);if(v==null)return null;sum+=v;reach=h}return reach>=n-.01?sum:null}
+const ACCN=[6,12,24],accOK=()=>st.v==='p'&&st.s!=='rad'&&st.s!=='spr';
 function setT(i){st.ti=Math.max(0,Math.min(D.times.length-1,i));const d=tDate(D.times[st.ti]),u=st.v==='h'?'':' '+VARS[st.v].u;
- $('#tlab').innerHTML=esc(DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()])+' · '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+'<small>'+esc(tlTxt(u))+'</small>';
+ $('#tlab').innerHTML=esc(DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()])+' · '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+'<small>'+esc(tlTxt(u))+'</small>'+(accOK()?'<div class="acc" title="rain still to come from this time">'+ACCN.map(n=>{const a=accum(st.s,n,st.ti);return '<span><i>next '+n+' h</i><b>'+(a==null?'–':fmt(a,'p'))+'</b></span>'}).join('')+'<span class="u">mm</span></div>':'');
  const days=$('#days');days.setAttribute('aria-valuenow',st.ti);days.setAttribute('aria-valuetext',tFmt(D.times[st.ti]));
  days.querySelectorAll('.cell').forEach(c=>c.classList.toggle('on',+c.dataset.i===st.ti));days.querySelectorAll('.day').forEach(dd=>dd.classList.toggle('on',dd.querySelector('.cell.on')!=null));
  draw();panel()}

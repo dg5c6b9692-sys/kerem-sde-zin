@@ -42,19 +42,22 @@ canvas#map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .attr{position:absolute;right:6px;bottom:4px;font-size:10.5px;color:#dbe7f3;text-shadow:0 0 3px #000}
 .attr a{color:#dbe7f3}
 /* time line: one column a day, one bar every 6 hours (height = the forecast at the chosen place) */
-.tl{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"days" "btns";gap:6px;align-items:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
-.tl .btns{grid-area:btns;display:flex;gap:4px;align-items:center;justify-content:center}
-.tl .th{width:auto;padding:0 9px;font-weight:700;font-size:13px}.tl .th[aria-pressed="true"]{background:#f0c165;color:#1a1204;border-color:#f0c165}.tl .th[hidden]{display:none}
+.tl{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-items:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+/* 3 h, play and the arrows on the map, a column above the + and - (owner, 2026-12-15) */
+.pb{right:10px;bottom:182px;flex-direction:column;align-items:center;gap:6px}.pb .step,.pb .th{width:40px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(8,18,32,.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:0}.pb #play{width:44px;height:44px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.pb .th{width:auto;padding:0 9px;font-weight:700;font-size:13px}.pb .th[aria-pressed="true"]{background:#f0c165;color:#1a1204;border-color:#f0c165}.pb .th[hidden]{display:none}
 #play{width:44px;height:44px;border-radius:50%;border:0;background:var(--acc);color:#1a0a00;font-size:15px;cursor:pointer}
 .step{width:34px;height:44px;border-radius:9px;border:1px solid var(--line);background:#0e1f35;color:var(--ink);font-size:18px;cursor:pointer}
-#days{grid-area:days;position:relative;display:flex;gap:3px;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
+#days{grid-area:auto;position:relative;display:flex;gap:0;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
 .day{flex:1 1 0;display:flex;flex-direction:column;gap:3px;min-width:0}
 .day .dl{font:600 12px Inter,sans-serif;color:var(--mute);text-align:center;white-space:nowrap;overflow:hidden}
 .day.on .dl{color:var(--ink)}
 /* the rain bar (owner, 2026-12-15): bars grow with the mm, half transparent, standing on one line across the whole width */
-#days::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(255,255,255,.45);border-radius:1px;pointer-events:none}
-.cells{display:flex;gap:2px;height:44px;align-items:flex-end;padding:0 1px 2px}
-.cell{flex:1;border-radius:3px 3px 0 0;min-height:3px;opacity:.55}.cell.z{min-height:0;height:0!important}
+
+.cells{display:flex;gap:2px;height:70px;align-items:flex-end;padding:15px 2px 0;border-bottom:2px solid rgba(255,255,255,.5)}
+.cell{position:relative}.bv{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:1px;font:700 10.5px Inter,sans-serif;color:#fff;text-shadow:0 0 3px #000;white-space:nowrap;pointer-events:none}
+.dt{font:700 11px Inter,sans-serif;color:#8fd0ff;text-align:center;white-space:nowrap;overflow:hidden;min-height:13px}.dt.no{color:var(--mute);font-weight:500;opacity:.6}
+.cell{flex:1;border-radius:3px 3px 0 0;min-height:3px;opacity:.8}.cell.z{min-height:0;height:0!important}
 .cell.on{opacity:1;outline:2px solid #fff;outline-offset:1px}
 .cell.past{opacity:.25}
 .cell.nd{background:transparent!important;outline:1px dashed #4a5d75;outline-offset:-1px;opacity:.7}
@@ -86,7 +89,7 @@ a{color:var(--sky)}
  .bar{flex-wrap:wrap;gap:6px;padding:6px 8px}.seg.var{width:100%}.seg.var button{flex:1;padding:0 4px;font-size:13px}.seg.src{width:100%}.seg.src button{flex:1 1 auto;padding:0 3px;font-size:12px}.seg button{min-height:34px}
  .leg{font-size:11px;padding:5px 8px;width:min(210px,calc(100% - 64px))}.leg .bar{height:6px;margin:3px 0 1px}
  .tl{gap:5px;padding:6px 8px calc(8px + env(safe-area-inset-bottom))}
- #tlab{font-size:14px;padding:5px 9px}.day .dl{font-size:11px}.cells{height:40px;gap:1px;padding:0 1px 2px}}
+ #tlab{font-size:14px;padding:5px 9px}.day .dl{font-size:11px}.cells{height:62px;gap:1px;padding:14px 1px 0}}
 .sh{display:none}
 @media(max-width:1500px){.seg .lg{display:none}.seg .sh{display:inline}}
 @media(max-width:600px){.lg{display:none}.sh{display:inline}}
@@ -103,6 +106,7 @@ a{color:var(--sky)}
  <div class="mapw" id="mapw">
   <canvas id="map"></canvas>
   <div class="fl lay" id="lay" role="group" aria-label="Map layer"><button data-l="sat" aria-pressed="true">Satellite</button><button data-l="osm" aria-pressed="false">Map</button></div>
+  <div class="fl pb" id="pbtns"><button class="step th" id="th" aria-pressed="false" aria-label="3-hour steps for COSMO-IL and ICON-IL" hidden>3 h</button><button id="play" aria-label="Play">▶</button><button class="step" id="tprev" aria-label="6 hours earlier">‹</button><button class="step" id="tnext" aria-label="6 hours later">›</button></div>
   <div class="fl zm"><button class="mbtn" id="zin" aria-label="Zoom in">+</button><button class="mbtn" id="zout" aria-label="Zoom out">−</button><button class="mbtn" id="zfit" aria-label="Whole country" style="font-size:15px">⤢</button></div>
   <div id="tlab" aria-live="polite"></div>
   <div class="leg" id="leg"></div>
@@ -112,7 +116,6 @@ a{color:var(--sky)}
  </div>
  <div id="pmini" aria-live="polite"></div>
  <div class="tl">
-  <div class="btns"><button class="step th" id="th" aria-pressed="false" aria-label="3-hour steps for COSMO-IL and ICON-IL" hidden>3 h</button><button id="play" aria-label="Play">▶</button><button class="step" id="tprev" aria-label="6 hours earlier">‹</button><button class="step" id="tnext" aria-label="6 hours later">›</button></div>
   <div id="days" role="slider" tabindex="0" aria-label="Forecast time"></div>
  </div>
  </div>
@@ -261,7 +264,7 @@ function arrows(s){const step=46;cx.strokeStyle='rgba(255,255,255,.85)';cx.lineW
   const hx2=sx+dx/2,hy=sy+dy/2,b=a+Math.PI;cx.moveTo(hx2,hy);cx.lineTo(hx2+Math.sin(b-.5)*5,hy-Math.cos(b-.5)*5);cx.moveTo(hx2,hy);cx.lineTo(hx2+Math.sin(b+.5)*5,hy-Math.cos(b+.5)*5);cx.stroke()}}
 function labels(){const TOPY=56;const k=st.v,shown=[],P=D.ims.pts;cx.font='600 12px Inter,sans-serif';cx.textAlign='center';cx.textBaseline='middle';
  const order=P.map((p,i)=>i).sort((a,b)=>(PRI[P[b].n]||0)-(PRI[P[a].n]||0));
- for(const i of order){const p=P[i],[sx,sy]=toS(p.lat,p.lon);if(sx<20||sy<TOPY||(sy<84&&sx>W-230)||(sy<70&&sx<210)||sx>W-20||sy>H-50)continue;if(shown.some(q=>Math.abs(q[0]-sx)<54&&Math.abs(q[1]-sy)<30))continue;
+ for(const i of order){const p=P[i],[sx,sy]=toS(p.lat,p.lon);if(sx<20||sy<TOPY||(sy<84&&sx>W-230)||(sy<70&&sx<210)||(sx>W-60&&sy>H-370)||sx>W-20||sy>H-50)continue;if(shown.some(q=>Math.abs(q[0]-sx)<54&&Math.abs(q[1]-sy)<30))continue;
   const v=st.s==='ims'?D.ims[k][st.ti][i]:valAt(st.s,k,st.ti,p.lat,p.lon);if(v==null)continue;shown.push([sx,sy]);
   const t=fmt(v,k);cx.fillStyle='#fff';cx.beginPath();cx.arc(sx,sy,2.5,0,7);cx.fill();
   cx.lineWidth=3;cx.strokeStyle='rgba(4,12,22,.85)';cx.strokeText(t,sx,sy-11);cx.fillText(t,sx,sy-11);
@@ -320,8 +323,8 @@ function setT(i){st.ti=Math.max(0,Math.min(D.times.length-1,i));const d=tDate(D.
 function renderTL(){const rd=st.s==='rad',k=st.v,spr=st.s==='spr',vd=VARS[k],R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi,past=new Date(Date.now()-6*3600e3);
  const vals=D.times.map((_,i)=>valAt(st.s,k,i,st.pt.lat,st.pt.lon)),fin=vals.filter(v=>v!=null),vmax=Math.max(...fin),vmin=(k==='p'||spr)?0:Math.min(...fin);
  const groups=[];D.times.forEach((t,i)=>{const d=tDate(t),key=d.toDateString();let g=groups[groups.length-1];if(!g||g.key!==key){g={key:key,d:d,c:[]};groups.push(g)}g.c.push(i)});
- $('#days').innerHTML=groups.map(g=>'<div class="day"><span class="dl">'+DAYS[g.d.getDay()]+' '+g.d.getDate()+'</span><div class="cells">'+g.c.map(i=>{const v=vals[i],c=rd?[94,200,255]:(v==null?null:colOf(k,spr,v,R,lo,hi))||[60,70,80],rain=k==='p'&&!spr&&!rd,hgt=rd?45:v==null?10:rain?(v<=0?0:Math.max(10,Math.min(100,v/Math.max(vmax,5)*100))):Math.max(12,Math.min(100,(v-vmin)/((vmax-vmin)||1)*100));
-  return '<div class="cell'+(tDate(D.times[i])<past&&!rd?' past':'')+(v==null&&!rd?' nd':'')+(rain&&v!=null&&v<=0?' z':'')+'" data-i="'+i+'" title="'+esc(tFmt(D.times[i])+': '+(rd?'IMS radar':v==null?'no '+SH[st.s]+' data':fmt(v,k)))+'" style="height:'+hgt.toFixed(0)+'%;background:rgb('+c.map(Math.round).join(',')+')"></div>'}).join('')+'</div></div>').join('');
+ $('#days').innerHTML=groups.map(g=>{const isR=k==='p'&&!spr&&!rd,tot=g.c.reduce((a,i)=>a+(vals[i]||0),0);let mx=-1;if(isR)g.c.forEach(i=>{if(vals[i]>=.1&&(mx<0||vals[i]>vals[mx]))mx=i});return '<div class="day"><span class="dl">'+DAYS[g.d.getDay()]+' '+g.d.getDate()+'</span><div class="cells">'+g.c.map(i=>{const v=vals[i],c=rd?[94,200,255]:(v==null?null:colOf(k,spr,v,R,lo,hi))||[60,70,80],rain=k==='p'&&!spr&&!rd,hgt=rd?45:v==null?10:rain?(v<=0?0:Math.max(10,Math.min(100,v/Math.max(vmax,1)*100))):Math.max(12,Math.min(100,(v-vmin)/((vmax-vmin)||1)*100));
+  return '<div class="cell'+(tDate(D.times[i])<past&&!rd?' past':'')+(v==null&&!rd?' nd':'')+(rain&&v!=null&&v<=0?' z':'')+'" data-i="'+i+'" title="'+esc(tFmt(D.times[i])+': '+(rd?'IMS radar':v==null?'no '+SH[st.s]+' data':fmt(v,k)))+'" style="height:'+hgt.toFixed(0)+'%;background:rgb('+c.map(Math.round).join(',')+')">'+(i===mx?'<span class="bv">'+fmt(vals[i],k)+'</span>':'')+'</div>'}).join('')+'</div>'+(isR?'<span class="dt'+(tot>=.1?'':' no')+'">'+(tot>=.1?fmt(tot,'p')+' mm':'dry')+'</span>':'')+'</div>'}).join('');
  $('#days').setAttribute('aria-valuemin',0);$('#days').setAttribute('aria-valuemax',D.times.length-1)}
 function tlAt(e){let best=null,bd=1e9;$('#days').querySelectorAll('.cell').forEach(c=>{const r=c.getBoundingClientRect(),d=Math.abs(e.clientX-(r.left+r.width/2));if(d<bd){bd=d;best=c}});if(best&&+best.dataset.i!==st.ti)setT(+best.dataset.i)}
 let tlDrag=false;

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-15T15:42:49Z",
+  "updated": "2026-12-16T16:22:22Z",
   "source": "Sentinel-2 L2A (ESA Copernicus) via Microsoft Planetary Computer",
   "bbox": [
     34.8012,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "checked": 210,
+  "checked": 211,
   "cloudy": 18,
   "passes": [
     {
@@ -6738,6 +6738,41 @@
         }
       },
       "img": "img/2026-12-12.png"
+    },
+    {
+      "date": "2026-12-15",
+      "cloud_pct": 0,
+      "z": {
+        "plot": {
+          "mean": 0.144,
+          "min": 0.0686,
+          "max": 0.1968,
+          "std": 0.0282,
+          "n": 75.0
+        },
+        "pv": {
+          "mean": 0.137,
+          "min": 0.0686,
+          "max": 0.184,
+          "std": 0.027,
+          "n": 44.0
+        },
+        "ba": {
+          "mean": 0.1537,
+          "min": 0.0823,
+          "max": 0.184,
+          "std": 0.0206,
+          "n": 40.0
+        },
+        "ap": {
+          "mean": 0.1584,
+          "min": 0.0666,
+          "max": 0.2202,
+          "std": 0.0337,
+          "n": 59.0
+        }
+      },
+      "img": "img/2026-12-15.png"
     }
   ]
 }

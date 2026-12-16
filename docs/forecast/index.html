@@ -325,7 +325,7 @@ function panel(){const k=st.v,vd=VARS[k],p=st.pt;$('#pacc').innerHTML='';$('#pna
  $('#pmini').innerHTML='<span class="pn">'+esc(p.n)+(p.farm?' <small style="font-weight:400;opacity:.7">(tap the map for another place)</small>':'')+'</span>'+S.map((s,i)=>'<span><i style="background:'+COL[s]+'"></i>'+esc(SH[s])+' <b>'+fmt(vals[i],k)+'</b></span>').join('')+'<span style="opacity:.7">'+esc(vd.u)+'</span>';
  $('#prows').innerHTML=S.map((s,i)=>'<div class="row"><span class="k"><i style="background:'+COL[s]+'"></i>'+esc(NAME[s])+'</span><span class="tr"><i style="width:'+Math.max(0,Math.min(100,((vals[i]??0)-Math.min(0,vd.lo))/(mx-Math.min(0,vd.lo))*100))+'%;background:'+COL[s]+'"></i></span><b>'+fmt(vals[i],k)+'</b></div>').join('');
  /* accumulated 24 h from the chosen time, per model (owner, 2026-12-16: instead of the 6 / 12 / 24 h table) */
- if(k==='p'){const A=S.map(s=>accum(s,24,st.ti)),am=Math.max(5,...A.filter(v=>v!=null));$('#pacc').innerHTML='<h3>Accumulated 24 h from <b>'+esc(tFmt(D.times[st.ti]))+'</b> (mm, within '+AREA_KM+' km)</h3><div class="rows">'+S.map((s,i)=>'<div class="row"><span class="k"><i style="background:'+COL[s]+'"></i>'+esc(SH[s])+'</span><span class="tr"><i style="width:'+(A[i]==null?0:Math.min(100,A[i]/am*100))+'%;background:'+COL[s]+'"></i></span><b>'+(A[i]==null?'–':fmt(A[i],'p'))+'</b></div>').join('')+'</div>'}
+ if(k==='p'){const d=tDate(D.times[st.ti]),R=S.map(s=>dayAcc(s,st.ti)),A=R.map(r=>r&&r.v),am=Math.max(5,...A.filter(v=>v!=null)),pr=R.find(r=>r&&(r.a||r.b));$('#pacc').innerHTML='<h3>Accumulated 24 h on <b>'+esc(DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()])+'</b>, 00:00–24:00 (mm, within '+AREA_KM+' km)'+(pr?'<br><small style="font-weight:400">'+esc(dayTxt(pr))+'</small>':'')+'</h3><div class="rows">'+S.map((s,i)=>'<div class="row"><span class="k"><i style="background:'+COL[s]+'"></i>'+esc(SH[s])+'</span><span class="tr"><i style="width:'+(A[i]==null?0:Math.min(100,A[i]/am*100))+'%;background:'+COL[s]+'"></i></span><b>'+(A[i]==null?'–':fmt(A[i],'p'))+'</b></div>').join('')+'</div>'}
  const all=S.map(s=>series(s,k));let best=null;all[0].forEach((_,ti)=>{const v=all.map(a=>a[ti]).filter(x=>x!=null);if(v.length<2)return;const g=Math.max(...v)-Math.min(...v);if(!best||g>best.g)best={g,ti}});
  const ext=(a,f)=>{let b=-1;a.forEach((v,i)=>{if(v!=null&&(b<0||f(v,a[b])))b=i});return b};
  $('#pfind').innerHTML='<div class="find">'+(k==='p'?('In 3-hour steps to '+esc(tFmt(D.times[D.times.length-1]))+': '+S.map((s,i)=>esc(NAME[s])+' <b>'+fmt(sum(all[i]),'p')+' mm</b>').join(', ')+'.'+(best?' The forecasts differ most on '+esc(tFmt(D.times[best.ti]))+' ('+fmt(best.g,k)+' '+esc(vd.u)+' apart).':'')):
@@ -371,6 +371,12 @@ function legend(){if(st.s==='rad'){$('#leg').innerHTML='<span class="sh">Radar (
  const g='linear-gradient(90deg,'+R.map(s=>s[1]+' '+s[0]*100+'%').join(',')+')';const t=[0,.25,.5,.75,1].map(f=>+(lo+(hi-lo)*f).toFixed(0));
  $('#leg').innerHTML='<span class="sh">'+esc(vd.n)+' ('+esc(vd.u)+') · '+esc(SH[st.s])+'</span><span class="lg">'+(spr?'Models disagree: ECMWF IFS minus NOAA GFS (absolute), ':(st.s==='ims'?'IMS forecast, spread between its 175 places, ':esc(SRC.find(s=>s[0]===st.s)[1])+', '))+esc(vd.n.toLowerCase())+' ('+esc(vd.u)+')</span><div class="bar" style="background:'+g+'"></div><div class="ticks">'+t.map(x=>'<span>'+x+'</span>').join('')+'</div>'}
 /* rain at the chosen place in the n hours after the chosen time (the windows that end after it, up to n hours later); null when the model does not reach that far */
+/* rain on the calendar day of the chosen time, 00:00 to 24:00 (owner, 2026-12-16: "accumulated 24 h - always 24 h by date, 0:00 to 23:59"): the 3-hour windows whose end falls after 00:00 and up to 24:00 of that date (a time is the END of its window). Returns {v, a, b}: a / b = hours covered when the data does not span the whole day (past hours, or the model ends), else null */
+function dayAcc(s,ti){const d=tDate(D.times[ti]),D0=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(),D1=D0+864e5,W=3*3600e3;let v=0,cov=0,lo=null,hi=null;
+ /* each 3-hour window counts by the share of it inside 00:00-24:00 (the IMS windows end at 02, 05 ... 23 Israel time, so one straddles each midnight) */
+ D.times.forEach((t,i)=>{const e=tDate(t).getTime(),a=Math.max(D0,e-W),b=Math.min(D1,e);if(b<=a)return;const x=ptVal(s,'p',i);if(x==null)return;v+=x*(b-a)/W;cov+=b-a;if(lo==null||a<lo)lo=a;if(hi==null||b>hi)hi=b});
+ if(lo==null)return null;const hh=t=>String(new Date(t).getHours()).padStart(2,'0')+':00';return{v,a:lo>D0+60e3?hh(lo):null,b:hi<D1-60e3?hh(hi):null}}
+const dayTxt=r=>r.a&&r.b?r.a+'–'+r.b+' only':r.a?'from '+r.a+' (model run starts)':r.b?'to '+r.b+' (model ends)':'00:00–24:00';
 function accum(s,n,ti){const T=tDate(D.times[ti]);let sum=0,reach=0;for(let i=ti+1;i<D.times.length;i++){const h=(tDate(D.times[i])-T)/3600e3;if(h>n+.01)break;const v=ptVal(s,'p',i);if(v==null)return null;sum+=v;reach=h}return reach>=n-.01?sum:null}
 const ACCN=[6,12,24],accOK=()=>st.v==='p'&&st.s!=='rad'&&st.s!=='spr';
 function setT(i){st.ti=Math.max(0,Math.min(D.times.length-1,i));const d=tDate(D.times[st.ti]),u=st.v==='h'?'':' '+VARS[st.v].u;
@@ -418,7 +424,7 @@ function boxHTML(d,u){const hm=String(d.getHours()).padStart(2,'0')+':'+String(d
  const rain=st.v==='p',ar=rain&&st.s!=='ims';
  const lab=st.s==='obs'?'measured gust, last hour':st.s==='gst'?'gust':AIK[st.s]?SH[st.s].toLowerCase():VARS[st.v].n.toLowerCase();
  h+='<div class="st"><div class="sv"><span class="n"><b>'+fmt(v,st.v)+'</b><u>'+esc(u.trim())+'</u></span><i>'+(rain?'rain in '+(D.axis==='h3'?'3':'6')+' h':esc(lab))+(ar?'<br>within '+AREA_KM+' km':'')+'</i></div>';
- if(accOK()){const a=accum(st.s,24,st.ti);h+='<div class="sv a"><span class="n"><b>'+(a==null?'–':fmt(a,'p'))+'</b><u>mm</u></span><i>accumulated 24 h'+(a==null?'<br>model ends sooner':'')+'</i></div>'}
+ if(accOK()){const r=dayAcc(st.s,st.ti);h+='<div class="sv a"><span class="n"><b>'+(r==null?'–':fmt(r.v,'p'))+'</b><u>mm</u></span><i>accumulated 24 h<br>'+esc(DAYS[d.getDay()]+' '+d.getDate()+' · ')+(r==null?'no data':r.a&&r.b?esc(r.a+'–'+r.b):r.a?'from '+esc(r.a):r.b?'to '+esc(r.b):'00–24')+'</i></div>'}
  return h+'</div><div class="ft"><s style="background:'+(COL[st.s]||'#fff')+'"></s>'+esc((SH[st.s]||'')+' · '+st.pt.n)+'</div>'}
 function tlTxt(u){if(st.s==='rad')return 'IMS rain radar, '+radAgo(D.times[st.ti]);const v=ptVal(st.s,st.v,st.ti);if(v!=null)return (st.s==='obs'?'measured gust ':st.s==='gst'?'gust ':AIK[st.s]?SH[st.s].toLowerCase()+' ':'')+fmt(v,st.v)+u+(st.v==='p'&&st.s!=='ims'?' · mean within '+AREA_KM+' km of ':' at ')+st.pt.n;
  const C=PIC[st.s]?D[PIC[st.s]]:null;return 'no '+SH[st.s]+' data at this time'+(C&&C.t.length?' (it runs to '+tFmt(C.t[C.t.length-1])+')':'')}
@@ -456,7 +462,8 @@ function prepPic(){D.times6=D.times;D.axis='6';const all=new Set();
   C.c3d=C.c3.map(s=>s.replace(/(.)\x7e(\d+)\./g,(m,ch,n)=>ch.repeat(+n)));C.t=[];C.c=[];
   for(let i=1;i<C.t3.length;i+=2){const a=C.c3d[i-1],b=C.c3d[i];let o='';for(let n=0;n<a.length;n++){const v=CRV[a.charCodeAt(n)-48]+CRV[b.charCodeAt(n)-48];let k=0;while(k<RTH.length&&v>=RTH[k])k++;o+=String.fromCharCode(48+k)}C.t.push(C.t3[i]);C.c.push(o)}
   C.t3.forEach(t=>all.add(t))});
- const now=new Date(Date.now()-3*3600e3);D.T3=[...all].sort().filter(t=>tDate(t)>now||all.size<3);
+ /* from 00:00 today, so today's accumulated 24 h counts the morning too (past bars dimmed) */
+ const now=new Date(new Date().setHours(0,0,0,0));D.T3=[...all].sort().filter(t=>tDate(t)>now||all.size<3);
  const nh=new Date(Date.now()-3600e3);D.TH=D.gust?D.gust.t.filter(t=>tDate(t)>nh):[];
  /* the AI days from today on (UTC days, shown as dates) */
  const td=dStr(new Date());D.TD=D.ai?D.ai.t.filter(t=>t.slice(0,10)>=td):[]}

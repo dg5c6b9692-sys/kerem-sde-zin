@@ -63,11 +63,17 @@ canvas#map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .cell.nd{background:transparent!important;outline:1px dashed #4a5d75;outline-offset:-1px;opacity:.7}
 .cell.nd.on{outline:2px dashed #fff;outline-offset:1px;opacity:1}
 /* date, time and the value at the chosen place, top left of the map (owner, 2026-12-15) */
-#tlab{position:absolute;top:10px;left:10px;max-width:calc(100% - 160px);background:rgba(8,18,32,.82);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 10px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;font:600 15px/1.2 Outfit,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tlab:empty{display:none}
+/* top-left box (owner, 2026-12-16: "1. date and time 2. mm mean within 5 km 3. accumulated 24 h 4. design it in a better way") */
+#tlab{position:absolute;top:10px;left:10px;max-width:calc(100% - 150px);background:rgba(8,16,28,.86);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:9px 12px 8px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none;font-family:Outfit,sans-serif;min-width:150px}#tlab:empty{display:none}
+#tlab .hd{font:700 15px/1.15 Outfit,sans-serif;letter-spacing:.2px;white-space:nowrap}#tlab .hd em{font-style:normal;color:var(--mute);font-weight:500}
+#tlab .st{display:flex;gap:0;margin-top:7px}#tlab .sv{display:flex;flex-direction:column;padding-right:14px}#tlab .sv+.sv{padding-left:14px;padding-right:0;border-left:1px solid rgba(255,255,255,.16)}
+#tlab .sv .n{white-space:nowrap;line-height:1}#tlab .sv b{font:700 28px/1 Outfit,sans-serif;color:#fff}#tlab .sv u{text-decoration:none;font:600 13px Outfit,sans-serif;color:var(--mute);margin-left:3px}#tlab .sv.a b{color:#8fd0ff}
+#tlab .sv i{font:500 11px/1.25 Inter,sans-serif;color:var(--mute);font-style:normal;margin-top:4px;white-space:nowrap}
+#tlab .ft{display:flex;align-items:center;gap:6px;margin-top:7px;padding-top:6px;border-top:1px solid rgba(255,255,255,.12);font:500 11px Inter,sans-serif;color:#cfe3f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tlab .ft s{flex:0 0 8px;height:8px;border-radius:50%;text-decoration:none}
+#tlab .msg{font:500 12px/1.3 Inter,sans-serif;color:var(--mute);margin-top:5px;max-width:230px;white-space:normal}
 /* rain still to come at the chosen place: next 6, 12 and 24 hours from the chosen time (owner, 2026-12-15) */
 #tlab .acc{display:flex;gap:12px;margin-top:5px;padding-top:5px;border-top:1px solid rgba(255,255,255,.16)}#tlab .acc span{display:flex;flex-direction:column;align-items:center;line-height:1.15}#tlab .acc i{font:500 10.5px Inter,sans-serif;color:var(--mute);font-style:normal}#tlab .acc b{font:700 15px Outfit,sans-serif;color:#8fd0ff}#tlab .acc .u{justify-content:flex-end;font:500 11px Inter,sans-serif;color:var(--mute)}
 #pacc table{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0 12px}#pacc th{font-weight:500;color:var(--mute);text-align:right;padding:3px 4px;font-size:12px;white-space:nowrap;vertical-align:bottom}#pacc th:first-child{text-align:left}#pacc td{text-align:right;padding:4px;border-top:1px solid var(--line);font-weight:700}#pacc td:first-child{text-align:left;font-weight:500}#pacc td i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
-#tlab small{display:block;font:500 12px Inter,sans-serif;color:var(--mute)}
 #tip{position:absolute;pointer-events:none;background:#04121f;border:1px solid var(--sky);border-radius:8px;padding:4px 8px;font-size:13px;display:none;white-space:nowrap}
 #msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px}
 aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:14px 16px 20px}
@@ -92,7 +98,7 @@ a{color:var(--sky)}
  .bar{flex-wrap:wrap;gap:6px;padding:6px 8px}.seg.var{width:100%}.seg.var button{flex:1;padding:0 4px;font-size:13px}.seg.src{width:100%}.seg.src button{flex:1 1 auto;padding:0 3px;font-size:12px}.seg button{min-height:34px}
  .leg{font-size:11px;padding:5px 8px;width:min(210px,calc(100% - 64px))}.leg .bar{height:6px;margin:3px 0 1px}
  .tl{gap:5px;padding:6px 8px calc(8px + env(safe-area-inset-bottom))}
- #tlab{font-size:14px;padding:5px 9px}.day .dl{font-size:11px}.cells{height:62px;gap:1px;padding:14px 1px 0}}
+ #tlab{padding:7px 10px 6px;min-width:0}#tlab .sv b{font-size:24px}#tlab .hd{font-size:14px}.day .dl{font-size:11px}.cells{height:62px;gap:1px;padding:14px 1px 0}}
 .sh{display:none}
 @media(max-width:1500px){.seg .lg{display:none}.seg .sh{display:inline}}
 @media(max-width:600px){.lg{display:none}.sh{display:inline}}
@@ -356,7 +362,7 @@ function legend(){if(st.s==='rad'){$('#leg').innerHTML='<span class="sh">Radar (
 function accum(s,n,ti){const T=tDate(D.times[ti]);let sum=0,reach=0;for(let i=ti+1;i<D.times.length;i++){const h=(tDate(D.times[i])-T)/3600e3;if(h>n+.01)break;const v=ptVal(s,'p',i);if(v==null)return null;sum+=v;reach=h}return reach>=n-.01?sum:null}
 const ACCN=[6,12,24],accOK=()=>st.v==='p'&&st.s!=='rad'&&st.s!=='spr';
 function setT(i){st.ti=Math.max(0,Math.min(D.times.length-1,i));const d=tDate(D.times[st.ti]),u=st.v==='h'?'':' '+VARS[st.v].u;
- $('#tlab').innerHTML=esc(DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()])+(D.axis==='day'?' · daily':' · '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'))+'<small>'+esc(tlTxt(u))+'</small>'+(accOK()?'<div class="acc" title="rain still to come from this time">'+ACCN.map(n=>{const a=accum(st.s,n,st.ti);return '<span><i>next '+n+' h</i><b>'+(a==null?'–':fmt(a,'p'))+'</b></span>'}).join('')+'<span class="u">mm</span></div>':'');
+ $('#tlab').innerHTML=boxHTML(d,u);
  const days=$('#days');days.setAttribute('aria-valuenow',st.ti);days.setAttribute('aria-valuetext',tFmt(D.times[st.ti]));
  days.querySelectorAll('.cell').forEach(c=>c.classList.toggle('on',+c.dataset.i===st.ti));days.querySelectorAll('.day').forEach(dd=>dd.classList.toggle('on',dd.querySelector('.cell.on')!=null));
  draw();panel()}
@@ -393,6 +399,15 @@ $('#segS').onclick=e=>{const b=e.target.closest('button');if(b){st.s=b.dataset.s
 /* play steps only through the times the chosen model has (COSMO-IL and ICON-IL end at +90 h, ECMWF-IL at +120 h) */
 function hasT(i){if(st.s==='rad')return true;return ptVal(st.s,st.v,i)!=null}
 function nextT(){const n=D.times.length;for(let s=1;s<=n;s++){const i=(st.ti+s)%n;if(hasT(i))return i}return st.ti+1>=n?0:st.ti+1}
+function boxHTML(d,u){const hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+ let h='<div class="hd">'+esc(DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()])+' <em>·</em> '+(D.axis==='day'?'daily':hm)+'</div>';
+ const v=st.s==='rad'?null:ptVal(st.s,st.v,st.ti);
+ if(v==null)return h+'<div class="msg">'+esc(tlTxt(u))+'</div>';
+ const rain=st.v==='p',ar=rain&&st.s!=='ims';
+ const lab=st.s==='obs'?'measured gust, last hour':st.s==='gst'?'gust':AIK[st.s]?SH[st.s].toLowerCase():VARS[st.v].n.toLowerCase();
+ h+='<div class="st"><div class="sv"><span class="n"><b>'+fmt(v,st.v)+'</b><u>'+esc(u.trim())+'</u></span><i>'+(rain?'rain in '+(D.axis==='h3'?'3':'6')+' h':esc(lab))+(ar?'<br>mean within '+AREA_KM+' km':'')+'</i></div>';
+ if(accOK()){const a=accum(st.s,24,st.ti);h+='<div class="sv a"><span class="n"><b>'+(a==null?'–':fmt(a,'p'))+'</b><u>mm</u></span><i>next 24 h<br>'+(a==null?'model ends sooner':'accumulated')+'</i></div>'}
+ return h+'</div><div class="ft"><s style="background:'+(COL[st.s]||'#fff')+'"></s>'+esc((SH[st.s]||'')+' · '+st.pt.n)+'</div>'}
 function tlTxt(u){if(st.s==='rad')return 'IMS rain radar, '+radAgo(D.times[st.ti]);const v=ptVal(st.s,st.v,st.ti);if(v!=null)return (st.s==='obs'?'measured gust ':st.s==='gst'?'gust ':AIK[st.s]?SH[st.s].toLowerCase()+' ':'')+fmt(v,st.v)+u+(st.v==='p'&&st.s!=='ims'?' · mean within '+AREA_KM+' km of ':' at ')+st.pt.n;
  const C=PIC[st.s]?D[PIC[st.s]]:null;return 'no '+SH[st.s]+' data at this time'+(C&&C.t.length?' (it runs to '+tFmt(C.t[C.t.length-1])+')':'')}
 let timer=null;$('#play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('#play').textContent='▶';return}$('#play').textContent='❚❚';timer=setInterval(()=>setT(nextT()),900)};

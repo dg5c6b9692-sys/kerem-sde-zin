@@ -79,5 +79,7 @@ rm -rf $T
 # the 6-hour ecRainForecast.png) rain read from IMS pictures,
 # added as .cosmo, .imsec, .iconil; the page shows them as sources for rain. DWD ICON from Open-Meteo dropped 2026-12-15 (owner).
 for pm in cosmo3:cosmo ec:imsec icon3:iconil; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
-  if [[ $m == *3 ]]; then zsh ${0:A:h}/il_rain_fetch.sh ${m%3} "$tmp" >&2; else zsh ${0:A:h}/rain_picture_fetch.sh $m "$tmp" >&2; fi; if (( $? == 0 )); then jq -c --slurpfile c "$tmp" --arg k $key '. + {($k): $c[0]}' $OUT > $OUT.tmp && mv $OUT.tmp $OUT; fi; rm -f "$tmp"; done
+  # a failed picture model must not stop the run (set -e): the previous copy is kept by the caller (workflow / refresh_all.sh)
+  ok=0; if [[ $m == *3 ]]; then zsh ${0:A:h}/il_rain_fetch.sh ${m%3} "$tmp" >&2 && ok=1; else zsh ${0:A:h}/rain_picture_fetch.sh $m "$tmp" >&2 && ok=1; fi
+  if (( ok )); then jq -c --slurpfile c "$tmp" --arg k $key '. + {($k): $c[0]}' $OUT > $OUT.tmp && mv $OUT.tmp $OUT; else echo "$m: failed, previous $key kept" >&2; fi; rm -f "$tmp"; done
 echo "wrote $OUT ($(wc -c < $OUT | tr -d ' ') bytes)"

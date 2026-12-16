@@ -8,7 +8,9 @@
 # Args: MODEL (cosmo|icon) [out.json]
 DIR=${0:A:h}; ROOT=${DIR:h}; M=${1:?cosmo or icon}; OUT=${2:-$ROOT/data/rainpic/${M}3.json}; W=$ROOT/data/rainpic/${M}3; mkdir -p $W ${OUT:h}
 UA="Mozilla/5.0"
-curl -sfL -m 90 -A "$UA" -o $W/list.json "https://ims.gov.il/he/model_maps/M" || { echo "$M: list download failed"; exit 1; }
+# the IMS list sometimes does not answer: 3 tries, 20 s apart
+for try in 1 2 3; do curl -sfL -m 90 -A "$UA" -o $W/list.json "https://ims.gov.il/he/model_maps/M" && break; (( try < 3 )) && sleep 20; done
+[[ -s $W/list.json ]] || { echo "$M: list download failed"; exit 1; }
 jq -r --arg m "$M" '.. | strings | select(test("modelMap_" + $m + "_precip3hr_ilplus_[0-9]+_[0-9]+_[0-9]+\\.png$"))' $W/list.json | sort -u > $W/paths.txt
 RUNS=($(sed -E 's/.*ilplus_([0-9]{12})_.*/\1/' $W/paths.txt | sort -ru))
 (( ${#RUNS} )) || { echo "$M: no $M rain maps listed"; exit 1; }

@@ -150,12 +150,23 @@ a{color:var(--sky)}
  </aside>
 </div>
 <script>
+/* Israel forecast - models (forecast/index.html, a copy is served as web/docs/forecast/index.html).
+   One page, no libraries. Data: data.json (Claude artifact) or ../data/forecast.json (website), built by scripts/forecast_map_fetch.sh:
+     .cosmo / .ifsil / .iconil  IMS model rain maps read back into numbers (3-hour grids t3/c3, 0.025 deg)
+     .ai                        IMS AI daily highest / lowest temperature (strongest wind kept but not shown)
+     .gust                      ECMWF IFS 9 km hourly gust forecast (Open-Meteo, 0.15 deg)
+     .gobs                      IMS measured gusts of the last hour (the website reloads ../data/gusts.json every 10 min)
+     .ims.pts                   the IMS place list, used only for names on the map
+   Radar pictures come straight from ims.gov.il (website only). State is in `st`: v = element (p rain, t temperature, w wind),
+   s = source, ti = index in D.times (the current time axis), pt = chosen place. Sections: settings, fields (values), drawing,
+   panel, controls, load. Keep `//` comments off code lines: put comments on their own line. */
 {
 const $=s=>document.querySelector(s);
 /* on the Kerem Sde Zin website the data lives in data/ (network-first in sw.js) and a back link shows */
 new ResizeObserver(()=>document.documentElement.style.setProperty("--hh",document.querySelector("header").offsetHeight+"px")).observe(document.querySelector("header"));
 const SITE=/github\.io$/.test(location.hostname);if(SITE)$("#back").hidden=false;
 /* only 3-hour and daily sources (owner, 2026-12-16: "take out the 6 h option including the models that give only 6 h"): rain from the IMS 3-hour model maps, temperature and wind from the IMS AI daily maps */
+/* elements (top tabs; Radar is an extra tab added in segs) and sources: SRC order = button order; ELS = sources per element; SH short names, COL colours, NAME long names */
 const VARS={p:{n:'Rain, 3 h',u:'mm',lo:0,hi:15,sp:8,f:1},t:{n:'Temperature',u:'°C',lo:-4,hi:36,sp:6,f:0},w:{n:'Wind',u:'km/h',lo:0,hi:60,sp:20,f:0}};
 const SRC=[['icn','ICON-IL'],['cos','COSMO-IL'],['ecm','ECMWF-IL'],['cmb','COSMO-IL + ICON-IL'],['rad','IMS radar now'],['tx','Daily highest (IMS AI)'],['tn','Daily lowest (IMS AI)'],['wx','Daily strongest wind (IMS AI)'],['gst','Gust forecast (ECMWF)'],['obs','IMS measured gusts']];
 const ELS={p:['icn','cos','ecm','cmb'],t:['tx','tn'],w:['gst','obs']},AIK={tx:'t',tn:'t',wx:'w'};
@@ -168,6 +179,7 @@ const RAMP={
  w:[[0,'#1f3e66'],[.25,'#2fa3b4'],[.5,'#9ad65a'],[.75,'#f3c23a'],[1,'#e0402f']],
  h:[[0,'#b4763c'],[.35,'#d9c26a'],[.6,'#5fc08a'],[1,'#2b6fd6']],
  s:[[0,'#2a2f45'],[.3,'#f3e27a'],[.65,'#f29434'],[1,'#d62b3c']]};
+/* page state; the map view (`view`) is in Web Mercator pixels at zoom Z, k = scale */
 const st={v:'p',s:'cmb',ti:0,pt:{lat:30.8734,lon:34.8036,n:'Kerem Sde Zin',farm:true},op:.62,lay:'sat'};
 let D,TL,imgs={},cv=$('#map'),cx=cv.getContext('2d'),W=0,H=0,DPR=1,view={x:0,y:0,k:1};
 const Z=9,WS=256*2**Z;
@@ -176,6 +188,7 @@ const lonOf=x=>x/WS*360-180, latOf=y=>Math.atan(Math.sinh(Math.PI*(1-2*y/WS)))*1
 const toS=(lat,lon)=>[(wx(lon)-view.x)*view.k,(wy(lat)-view.y)*view.k];
 const fromS=(sx,sy)=>[latOf(sy/view.k+view.y),lonOf(sx/view.k+view.x)];
 /* rain colours: the same steps as weather1.live (mm, from 0.1 up), solid colour per step, nothing under 0.1 mm */
+/* colours: rain = the IMS / weather1 rain steps (RAIN_L, RAIN_C); temperature and wind = the IMS colour bars (STP) */
 const RAIN_L=[.1,.2,.7,1.2,2,4,6,9,13,18,24,30,40,50,60,70,80,100,120,140,160,180,200,225,250,300,350,400,450,500];
 const RAIN_C=[[0,233,255],[0,150,255],[0,17,255],[0,0,255],[8,236,0],[1,195,23],[0,189,26],[255,255,0],[255,138,0],[255,129,0],[252,3,0],[205,49,0],[225,25,83],[245,0,166],[234,15,188],[224,30,211],[213,44,233],[202,59,255],[213,98,255],[223,136,255],[234,175,255],[244,213,255],[255,252,255],[241,239,241],[228,226,228],[214,213,214],[200,200,200],[167,196,189],[135,191,178],[102,187,167]];
 function rainC(v){if(v==null||v<RAIN_L[0])return null;let i=0;while(i<RAIN_L.length-1&&v>=RAIN_L[i+1])i++;return RAIN_C[i]}
@@ -188,6 +201,7 @@ function ramp(stops,v){v=Math.max(0,Math.min(1,v));for(let i=1;i<stops.length;i+
 const hxc={};function hx(h){return hxc[h]||(hxc[h]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)))}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+/* times are strings 'YYYY-MM-DD HH:MM' in Israel time; a rain time is the END of its 3-hour window */
 const tDate=s=>{const m=s.match(/(\d+)-(\d+)-(\d+) (\d+):(\d+)/);return new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5])};
 const tFmt=s=>{const d=tDate(s);if(D&&D.axis==='day')return DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()];return DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()]+', '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+''};
 const fmt=(v,k)=>v==null||isNaN(v)?'–':(VARS[k].f?v.toFixed(1):Math.round(v))+(k==='h'?'%':'');
@@ -197,6 +211,7 @@ const G=()=>D.grid;
 /* model values: the fine Israel grid first, else the coarse outer grid over the region (D.outer) */
 function mVal(f,lat,lon){const v=gridVal(f.grid,lat,lon,f.gg);if(v!=null||!f.grid2)return v;return gridVal(f.grid2,lat,lon,D.outer.grid)}
 function gridVal(arr,lat,lon,gg){const g=gg||G(),fy=(lat-g.lat0)/g.step,fx=(lon-g.lon0)/g.step;if(fx<0||fy<0||fx>g.nx-1||fy>g.ny-1)return null;const i=Math.min(g.nx-2,Math.floor(fx)),j=Math.min(g.ny-2,Math.floor(fy)),a=fx-i,b=fy-j,q=(jj,ii)=>arr[jj*g.nx+ii];const v00=q(j,i),v01=q(j,i+1),v10=q(j+1,i),v11=q(j+1,i+1);if([v00,v01,v10,v11].some(v=>v==null))return null;return(v00*(1-a)+v01*a)*(1-b)+(v10*(1-a)+v11*a)*b}
+/* field(s,k,ti) = one map layer for source s, element k, time ti, cached; valAt() reads a value from it */
 const cache=new Map();
 function field(s,k,ti){const key=s+k+ti+(st.h3?'h3':'');if(cache.has(key))return cache.get(key);let f;
  const comb=M=>{const A=['ifs','gfs'].map(m=>M[m][k][ti]);return A[0].map((_,i)=>{const v=A.map(a=>a[i]);if(k==='d'||v.some(x=>x==null))return null;return s==='avg'?(v[0]+v[1])/2:Math.max(...v)-Math.min(...v)})};
@@ -215,6 +230,7 @@ function imsField(k,ti){const P=D.ims.pts,V=D.ims[k][ti],out=new Float32Array(FG
  return{fine:out,dist}}
 function fineVal(f,lat,lon,arr){const fy=(lat-FG.lat0)/FG.step,fx=(lon-FG.lon0)/FG.step;if(fx<0||fy<0||fx>FG.nx-1||fy>FG.ny-1)return null;const i=Math.min(FG.nx-2,Math.floor(fx)),j=Math.min(FG.ny-2,Math.floor(fy)),a=fx-i,b=fy-j,q=(jj,ii)=>arr[jj*FG.nx+ii];return(q(j,i)*(1-a)+q(j,i+1)*a)*(1-b)+(q(j+1,i)*(1-a)+q(j+1,i+1)*a)*b}
 /* IMS COSMO (2.8 km) and IMS ECMWF rain, read from the IMS pictures by scripts/rain_picture_fetch.sh: one string per 6-hour panel, a character per 0.025 degree cell = legend step 0..14; shown as the middle of the step */
+/* picture models: each grid cell is a char '0'..'>' = an IMS colour step; CRV = the middle value of each step (mm) */
 const CRV=[0,.3,.75,2,4,7,12,17,25,35,50,70,90,125,175];
 const PIC={cos:'cosmo',ecm:'ifsil',icn:'iconil',cmb:'iconil'};
 function picField(s,ti){const C=D[PIC[s]],h3=st.h3,T=C?(h3?C.t3:C.t):null,Q=C?(h3?C.c3d:C.c):null,i=T&&Q?T.indexOf(D.times[ti]):-1;if(i<0)return{cos:true,C:C,cg:null};const q=Q[i],a=new Float32Array(q.length);for(let n=0;n<q.length;n++)a[n]=CRV[q.charCodeAt(n)-48]||0;return{cos:true,C:C,cg:a}}
@@ -222,6 +238,7 @@ function picField(s,ti){const C=D[PIC[s]],h3=st.h3,T=C?(h3?C.t3:C.t):null,Q=C?(h
 function cmbField(ti){const a=picField('cos',ti),b=picField('icn',ti);if(!a.cg||!b.cg)return{cos:true,C:a.C||b.C,cg:null};const o=new Float32Array(a.cg.length);for(let n=0;n<o.length;n++)o[n]=(a.cg[n]+b.cg[n])/2;return{cos:true,C:a.C,cg:o}}
 /* IMS rain radar: the GIS picture IMS shows on its own radar map, every 5 minutes, loaded live from ims.gov.il (the site allows showing it, not reading it, so there are no values);
    corners as in the IMS page (radar-satellite.events.js): [[north, east], [south, west]], stretched on the Mercator map */
+/* IMS radar: pictures every 5 min for the last 2 h, file names guessed from the clock (the IMS list has no CORS) */
 const RAD={t:[],img:{},bad:{}},RB=[[34.5318966003582659,37.864813247553009],[29.4468656950938161,31.7662931774178858]];
 const RADL=[.1,.2,.7,1.2,2,4,6,9,13,18,24,30,40,50,100,200],RADC=['#0165ef','#00c3c9','#00a09b','#008c4d','#00b02c','#01d31c','#12f218','#7cff21','#fefd19','#ffcf00','#ffa800','#ff7d01','#fb3f00','#e10a12','#d00078','#ff00fe'];
 function ilNow(){const p={};new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).forEach(x=>p[x.type]=x.value);return new Date(+p.year,p.month-1,+p.day,+p.hour,+p.minute)}
@@ -240,6 +257,7 @@ const aiDec={};function aiField(s,k,ti){const A=D.ai;if(!A||AIK[s]!==k||D.axis!=
  const key=s+i;if(!aiDec[key]){const q=A.c[s][i].replace(/(.)\x7e(\d+)\./g,(m,ch,n)=>ch.repeat(+n)),V=A.v[s],a=new Float32Array(q.length);for(let n=0;n<q.length;n++){const c=q.charCodeAt(n)-48;a[n]=c<0?NaN:V[c]}aiDec[key]=a}
  return{cos:true,C:A,cg:aiDec[key]}}
 /* rain at the chosen place = mean of every point within AREA_KM (owner, 2026-12-16): a 1 km lattice inside the circle (81 points), so a shower a few km off is not missed or overcounted by one pixel; other elements and the IMS place forecast stay point values */
+/* the chosen place: rain is the mean of 81 points within AREA_KM (5 km); other elements are point values */
 const AREA_KM=5,DISC=(()=>{const o=[];for(let dy=-AREA_KM;dy<=AREA_KM;dy++)for(let dx=-AREA_KM;dx<=AREA_KM;dx++)if(dx*dx+dy*dy<=AREA_KM*AREA_KM)o.push([dy,dx]);return o})(),pvc=new Map();
 function ptVal(s,k,ti){const p=st.pt;if(k!=='p'||s==='ims'||s==='rad')return valAt(s,k,ti,p.lat,p.lon);const key=s+'|'+ti+'|'+(D.axis||'')+'|'+p.lat+','+p.lon;if(pvc.has(key))return pvc.get(key);
  const cl=Math.cos(p.lat*Math.PI/180);let sum=0,n=0;for(const[dy,dx]of DISC){const v=valAt(s,k,ti,p.lat+dy/111.32,p.lon+dx/(111.32*cl));if(v!=null){sum+=v;n++}}
@@ -281,6 +299,7 @@ function tiles(l){const zs=Math.round(Z+Math.log2(view.k*DPR));
   if(!im){im=new Image();if(l==='he')im.crossOrigin='anonymous';im.onload=()=>requestAnimationFrame(draw);im.src=LIVE[l].replace('{z}',z).replace('{x}',x).replace('{y}',y);live.set(key,im);if(live.size>600)live.delete(live.keys().next().value)}
   if(im.complete&&im.naturalWidth)cx.drawImage(l==='he'?heImg(im):im,(x*span-view.x)*view.k,(y*span-view.y)*view.k,s+.5,s+.5)}}
 function attr(){$('#attr').innerHTML=st.lay==='osm'?'Map <a href="https://www.cyclosm.org">CyclOSM</a> · data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors':'Imagery © Esri'}
+/* draw the whole map: base tiles, the chosen layer, labels, the 5 km circle and the blue dots */
 function draw(){if(!D||!TL||W<2||H<2)return;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#06101c';cx.fillRect(0,0,W,H);
  const sat=st.lay==='sat';
  if(sat)tiles('img');else{tiles('cyc')}
@@ -298,6 +317,7 @@ function draw(){if(!D||!TL||W<2||H<2)return;cx.setTransform(DPR,0,0,DPR,0,0);cx.
  if(k==='w'&&!spr&&s!=='avg')arrows(s);
  if(s==='obs')obsDots();else labels();marker();blueDots()}
 /* blue dots (owner, 2026-12-15): Nir Yitzhak and Sde Boker */
+/* blue dots with names; a tap near one jumps to it (SNAP) */
 const BLUE=[[31.2372,34.3567,'Nir Yitzhak'],[30.8745,34.7865,'Sde Boker']],SNAP=BLUE;
 function blueDots(){cx.textAlign='left';cx.textBaseline='middle';cx.font='600 12px Inter,sans-serif';BLUE.forEach(([la,lo,n])=>{const[sx,sy]=toS(la,lo);if(sx<-20||sy<-20||sx>W+20||sy>H+20)return;
  cx.lineWidth=2.5;cx.strokeStyle='#fff';cx.fillStyle='#1e6bff';cx.beginPath();cx.arc(sx,sy,5,0,7);cx.fill();cx.stroke();
@@ -318,6 +338,7 @@ function marker(){const[sx,sy]=toS(st.pt.lat,st.pt.lon),[,sy5]=toS(st.pt.lat+ARE
 
 /* ---------- panel ---------- */
 function series(s,k){return D.times.map((_,ti)=>ptVal(s,k,ti))}
+/* side panel (on phones below the map): values at the chosen time, accumulated 24 h per model, the week graph */
 function panel(){const k=st.v,vd=VARS[k],p=st.pt;$('#pacc').innerHTML='';$('#pname').textContent=p.n;$('#pcoord').textContent=p.lat.toFixed(3)+', '+p.lon.toFixed(3)+(p.farm?' · the vineyard':'')+' · click the map to choose another place';
  if(st.s==='obs'){const L=obsNear(p.lat,p.lon,6),hm=GO.t.slice(11,16);$('#pnow').textContent='IMS measured gusts, last hour to '+hm+' (km/h)';$('#chart').innerHTML='';$('#cleg').innerHTML='';
   $('#prows').innerHTML=L.map(x=>'<div class="row"><span class="k"><i style="background:rgb('+stepC('w',x.o.g).map(Math.round).join(',')+')"></i>'+esc(x.o.n)+' <small style="opacity:.7">'+Math.round(x.d)+' km</small></span><span class="tr"><i style="width:'+Math.min(100,x.o.g)+'%;background:'+COL.obs+'"></i></span><b>'+x.o.g+'</b></div>').join('');
@@ -333,13 +354,10 @@ function panel(){const k=st.v,vd=VARS[k],p=st.pt;$('#pacc').innerHTML='';$('#pna
  /* accumulated 24 h from the chosen time, per model (owner, 2026-12-16: instead of the 6 / 12 / 24 h table) */
  if(k==='p'){const d=tDate(D.times[st.ti]),R=S.map(s=>dayAcc(s,st.ti)),A=R.map(r=>r&&r.v),am=Math.max(5,...A.filter(v=>v!=null)),pr=R.find(r=>r&&(r.a||r.b));$('#pacc').innerHTML='<h3>Accumulated 24 h on <b>'+esc(DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()])+'</b>, 00:00–24:00 (mm, within '+AREA_KM+' km)'+(pr?'<br><small style="font-weight:400">'+esc(dayTxt(pr))+'</small>':'')+'</h3><div class="rows">'+S.map((s,i)=>'<div class="row"><span class="k"><i style="background:'+COL[s]+'"></i>'+esc(SH[s])+'</span><span class="tr"><i style="width:'+(A[i]==null?0:Math.min(100,A[i]/am*100))+'%;background:'+COL[s]+'"></i></span><b>'+(A[i]==null?'–':fmt(A[i],'p'))+'</b></div>').join('')+'</div>'}
  const all=S.map(s=>series(s,k));let best=null;all[0].forEach((_,ti)=>{const v=all.map(a=>a[ti]).filter(x=>x!=null);if(v.length<2)return;const g=Math.max(...v)-Math.min(...v);if(!best||g>best.g)best={g,ti}});
- const ext=(a,f)=>{let b=-1;a.forEach((v,i)=>{if(v!=null&&(b<0||f(v,a[b])))b=i});return b};
  /* the summary box is no longer shown for rain, temperature and gusts (owner, 2026-12-16: "take away the big box with the text"); kept for Radar and Measured */
- $('#pfind').innerHTML='';if(0)$('#pfind').innerHTML='<div class="find">'+(k==='p'?('In 3-hour steps to '+esc(tFmt(D.times[D.times.length-1]))+': '+S.map((s,i)=>esc(NAME[s])+' <b>'+fmt(sum(all[i]),'p')+' mm</b>').join(', ')+'.'+(best?' The forecasts differ most on '+esc(tFmt(D.times[best.ti]))+' ('+fmt(best.g,k)+' '+esc(vd.u)+' apart).':'')):
-  k==='t'?(()=>{const a=all[S.indexOf('tx')]||[],b=all[S.indexOf('tn')]||[],i=ext(a,(x,y)=>x>y),j=ext(b,(x,y)=>x<y);return 'IMS AI, daily, '+D.times.length+' days: warmest <b>'+fmt(a[i],'t')+' °C</b> on '+esc(tFmt(D.times[i]||D.times[0]))+', coldest night <b>'+fmt(b[j],'t')+' °C</b> on '+esc(tFmt(D.times[j]||D.times[0]))+'. Values are the middle of the IMS 2 °C colour step.'})():
-  st.s==='gst'?(()=>{const a=all[0]||[],i=ext(a,(x,y)=>x>y);return 'ECMWF gust forecast, hourly to '+esc(tFmt(D.times[D.times.length-1]))+': strongest gust <b>'+fmt(a[i],'w')+' km/h</b> on '+esc(tFmt(D.times[i]||D.times[0]))+'.'})():
-  (()=>{const a=all[0]||[],i=ext(a,(x,y)=>x>y);return 'IMS AI, daily, '+D.times.length+' days: strongest wind <b>'+fmt(a[i],'w')+' km/h</b> on '+esc(tFmt(D.times[i]||D.times[0]))+'. Values are the middle of the IMS colour step.'})())+'</div>';
+ $('#pfind').innerHTML='';
  chart(all)}
+/* PS() = the sources shown in the panel and graph for the current element */
 const PS=()=>st.v==='w'?[st.s]:st.v==='p'?['icn','cos','ecm'].filter(picOK).concat(picOK('cmb')?['cmb']:[]):ELS[st.v].filter(picOK);
 const sum=a=>a.reduce((s,v)=>s+(v||0),0);
 /* the week at this place (redrawn 2026-12-16, owner: "make the graph at the bottom look better"): day bands, soft grid, unit, rounded grouped rain bars, smooth lines with a soft fill, a marker at the chosen time with each value, legend */
@@ -367,6 +385,7 @@ function niceStep(x){const p=10**Math.floor(Math.log10(x)),f=x/p;return(f<1.5?1:
 const picOK=k=>k==='gst'?!!(D&&D.gust&&st.v==='w'):k==='obs'?!!(D&&GO&&GO.obs&&GO.obs.length&&st.v==='w'):AIK[k]?!!(D&&D.ai&&AIK[k]===st.v):!!(D&&st.v==='p'&&(k==='rad'?RAD.t.length:k==='cmb'?D.cosmo&&D.iconil:D[PIC[k]]));
 function srcs(){return SRC.filter(([k])=>ELS[st.v].includes(k)&&picOK(k))}
 /* Radar is a top tab beside Wind (owner, 2026-12-16), not a rain source; shown only when the IMS radar pictures load (website) */
+/* segs() draws the top tabs and the source boxes and keeps st.s valid for the element */
 function segs(){st.h3=st.v==='p';const rdOn=st.s==='rad'&&st.v==='p'&&RAD.t.length;if(st.s==='rad'&&!rdOn)st.s='';if(!rdOn&&!srcs().some(x=>x[0]===st.s)){const L=srcs().map(x=>x[0]);st.s=L.includes('cmb')?'cmb':L[0]||ELS[st.v][0]}$('#segV').innerHTML=Object.entries(VARS).map(([k,v])=>'<button data-v="'+k+'" aria-pressed="'+(st.v===k&&!rdOn)+'">'+(k==='p'&&st.h3?'Rain, 3 h':v.n)+'</button>').join('')+(RAD.t.length?'<button data-v="rad" aria-pressed="'+!!rdOn+'">Radar</button>':'');$('#segS').hidden=!!rdOn;
  {const th=$('#th');if(th)th.hidden=true}
  $('#segS').innerHTML=srcs().map(([k,n])=>'<button data-s="'+k+'" aria-pressed="'+(st.s===k)+'"><span class="lg">'+n+'</span><span class="sh">'+SH[k]+'</span></button>').join('')}
@@ -378,21 +397,21 @@ function legend(){if(st.s==='rad'){$('#leg').innerHTML='<span class="sh">Radar (
   $('#leg').innerHTML='<span class="sh">'+esc(vd.n)+' ('+esc(vd.u)+') · '+esc(SH[st.s])+'</span><span class="lg">'+esc(NAME[st.s])+' ('+esc(vd.u)+')</span><div class="rsteps">'+c.map((x,i)=>'<i style="background:#'+x+'" title="'+(b[i-1]??'')+'"></i>').join('')+'</div><div class="rlab">'+c.map((x,i)=>'<span>'+(i%2||i===0?'':b[i-1])+'</span>').join('')+'</div>';return}
  const g='linear-gradient(90deg,'+R.map(s=>s[1]+' '+s[0]*100+'%').join(',')+')';const t=[0,.25,.5,.75,1].map(f=>+(lo+(hi-lo)*f).toFixed(0));
  $('#leg').innerHTML='<span class="sh">'+esc(vd.n)+' ('+esc(vd.u)+') · '+esc(SH[st.s])+'</span><span class="lg">'+(spr?'Models disagree: ECMWF IFS minus NOAA GFS (absolute), ':(st.s==='ims'?'IMS forecast, spread between its 175 places, ':esc(SRC.find(s=>s[0]===st.s)[1])+', '))+esc(vd.n.toLowerCase())+' ('+esc(vd.u)+')</span><div class="bar" style="background:'+g+'"></div><div class="ticks">'+t.map(x=>'<span>'+x+'</span>').join('')+'</div>'}
-/* rain at the chosen place in the n hours after the chosen time (the windows that end after it, up to n hours later); null when the model does not reach that far */
 /* rain on the calendar day of the chosen time, 00:00 to 24:00 (owner, 2026-12-16: "accumulated 24 h - always 24 h by date, 0:00 to 23:59"): the 3-hour windows whose end falls after 00:00 and up to 24:00 of that date (a time is the END of its window). Returns {v, a, b}: a / b = hours covered when the data does not span the whole day (past hours, or the model ends), else null */
+/* see the comment above: accumulated rain on the calendar day */
 function dayAcc(s,ti){const d=tDate(D.times[ti]),D0=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(),D1=D0+864e5,W=3*3600e3;let v=0,cov=0,lo=null,hi=null;
  /* each 3-hour window counts by the share of it inside 00:00-24:00 (the IMS windows end at 02, 05 ... 23 Israel time, so one straddles each midnight) */
  D.times.forEach((t,i)=>{const e=tDate(t).getTime(),a=Math.max(D0,e-W),b=Math.min(D1,e);if(b<=a)return;const x=ptVal(s,'p',i);if(x==null)return;v+=x*(b-a)/W;cov+=b-a;if(lo==null||a<lo)lo=a;if(hi==null||b>hi)hi=b});
  if(lo==null)return null;const hh=t=>String(new Date(t).getHours()).padStart(2,'0')+':00';return{v,a:lo>D0+60e3?hh(lo):null,b:hi<D1-60e3?hh(hi):null}}
 const dayTxt=r=>r.a&&r.b?r.a+'–'+r.b+' only':r.a?'from '+r.a+' (model run starts)':r.b?'to '+r.b+' (model ends)':'00:00–24:00';
-function accum(s,n,ti){const T=tDate(D.times[ti]);let sum=0,reach=0;for(let i=ti+1;i<D.times.length;i++){const h=(tDate(D.times[i])-T)/3600e3;if(h>n+.01)break;const v=ptVal(s,'p',i);if(v==null)return null;sum+=v;reach=h}return reach>=n-.01?sum:null}
-const ACCN=[6,12,24],accOK=()=>st.v==='p'&&st.s!=='rad'&&st.s!=='spr';
+const accOK=()=>st.v==='p'&&st.s!=='rad'&&st.s!=='spr';
 function setT(i){st.ti=Math.max(0,Math.min(D.times.length-1,i));const d=tDate(D.times[st.ti]),u=st.v==='h'?'':' '+VARS[st.v].u;
  $('#tlab').innerHTML=boxHTML(d,u);
  const days=$('#days');days.setAttribute('aria-valuenow',st.ti);days.setAttribute('aria-valuetext',tFmt(D.times[st.ti]));
  days.querySelectorAll('.cell').forEach(c=>c.classList.toggle('on',+c.dataset.i===st.ti));days.querySelectorAll('.day').forEach(dd=>dd.classList.toggle('on',dd.querySelector('.cell.on')!=null));
  draw();panel()}
 /* time line: one column a day, one bar every 6 hours; bar height and colour = the chosen forecast at the chosen place */
+/* the time bar under the map: one column a day (date under the bars, day total for rain), one bar a step, a line between days and every step */
 function renderTL(){const rd=st.s==='rad',k=st.v,spr=st.s==='spr',vd=VARS[k],R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi,past=D.axis==='day'?new Date(new Date().setHours(0,0,0,0)):new Date(Date.now()-6*3600e3);
  const vals=D.times.map((_,i)=>ptVal(st.s,k,i)),fin=vals.filter(v=>v!=null),vmax=Math.max(...fin),vmin=(k==='p'||spr)?0:Math.min(...fin);
  const groups=[];D.times.forEach((t,i)=>{const d=tDate(t),key=d.toDateString();let g=groups[groups.length-1];if(!g||g.key!==key){g={key:key,d:d,c:[]};groups.push(g)}g.c.push(i)});
@@ -414,9 +433,10 @@ function save(){try{localStorage.setItem('fcmap-v1',JSON.stringify({v:st.v,s:st.
 function axisFix(){if(!D)return;const want=st.s==='rad'&&RAD.t.length?'rad':st.v==='p'?'h3':st.s==='gst'?'hr':st.s==='obs'?'obs':'day';if(D.axis===want)return;
  const t=D.times[st.ti],was=D.axis;D.times=want==='rad'?RAD.t:want==='h3'?D.T3:want==='hr'?D.TH:want==='obs'?[GO.t]:D.TD;D.axis=want;cache.clear();pvc.clear();let i;
  if(want==='obs'){st.ti=0;return}
- if(want==='hr'&&was!=='h3'){const n=new Date();i=D.times.findIndex(x=>tDate(x)>n);st.ti=Math.max(0,i<=0?0:i-1);return}
+ /* a time is the END of its step (rain: the 3 hours before it; gusts: the hour before it), so the step running now is the first time after now */
+ if(want==='hr'&&was!=='h3'){const n=new Date();i=D.times.findIndex(x=>tDate(x)>n);st.ti=i<0?D.times.length-1:i;return}
  if(want==='day'){const d=(was==='rad'||!t)?dStr(new Date()):t.slice(0,10);i=D.times.findIndex(x=>x.slice(0,10)>=d);st.ti=Math.max(0,i);return}
- if(want==='rad')i=D.times.length-1;else if(was==='rad'||!t){const n=new Date();i=D.times.findIndex(x=>tDate(x)>n);i=i<=0?0:i-1}else{i=D.times.indexOf(t);if(i<0){i=D.times.findIndex(x=>x>=t);if(i<0)i=D.times.length-1}}
+ if(want==='rad')i=D.times.length-1;else if(was==='rad'||!t){const n=new Date();i=D.times.findIndex(x=>tDate(x)>n);if(i<0)i=D.times.length-1}else{i=D.times.indexOf(t);if(i<0){i=D.times.findIndex(x=>x>=t);if(i<0)i=D.times.length-1}}
  st.ti=Math.max(0,i)}
 function refresh(){segs();axisFix();legend();renderTL();setT(st.ti);save()}
 $('#segV').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v==='rad'){st.v='p';st.s='rad'}else{st.v=b.dataset.v;if(st.s==='rad')st.s=''}st.h3=st.v==='p';refresh()};
@@ -425,6 +445,7 @@ $('#segS').onclick=e=>{const b=e.target.closest('button');if(b){st.s=b.dataset.s
 /* play steps only through the times the chosen model has (COSMO-IL and ICON-IL end at +90 h, ECMWF-IL at +120 h) */
 function hasT(i){if(st.s==='rad')return true;return ptVal(st.s,st.v,i)!=null}
 function nextT(){const n=D.times.length;for(let s=1;s<=n;s++){const i=(st.ti+s)%n;if(hasT(i))return i}return st.ti+1>=n?0:st.ti+1}
+/* the box at the top left of the map: date and time, the value (rain: mean within 5 km) and, for rain, the day's accumulated 24 h */
 function boxHTML(d,u){const hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
  let h='<div class="hd">'+esc(DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()])+' <em>·</em> '+(D.axis==='day'?'daily':hm)+'</div>';
  const v=st.s==='rad'?null:ptVal(st.s,st.v,st.ti);
@@ -465,6 +486,7 @@ segs();
 /* COSMO-IL and ICON-IL come as 3-hour grids (t3, c3; runs of 4+ equal chars written CHAR, tilde, COUNT, dot): decode them, add pairs into the 6-hour windows of the
    normal view, and make the 3-hour time axis (T3) for the "3 h" view (owner, 2026-12-15) */
 const RTH=[0.1,0.5,1,3,5,10,15,20,30,40,60,80,100,150,200];
+/* after loading: decode the run-length grids, make 6-hour pairs, and build the time axes T3 (rain), TH (gusts), TD (AI days) */
 function prepPic(){D.times6=D.times;D.axis='6';const all=new Set();
  ['cosmo','ifsil','iconil'].forEach(key=>{const C=D[key];if(!C||!C.c3)return;
   C.c3d=C.c3.map(s=>s.replace(/(.)\x7e(\d+)\./g,(m,ch,n)=>ch.repeat(+n)));C.t=[];C.c=[];
@@ -485,7 +507,8 @@ Promise.all([fetch('tiles/tiles.json').then(r=>r.json()),fetch(SITE?'../data/for
  for(let x=t.x0;x<=t.x1;x++)for(let y=t.y0;y<=t.y1;y++)for(const[p,e]of[['img','jpg'],['ref','png'],['cyc','png']])ld(p+'_'+x+'_'+y,'tiles/'+p+'_'+x+'_'+y+'.'+e);
  if(t.wide){const w=t.wide;for(let x=w.x0;x<=w.x1;x++)for(let y=w.y0;y<=w.y1;y++)for(const[p,e]of[['img','jpg'],['ref','png'],['cyc','png']])ld(p+'6_'+x+'_'+y,'tiles/'+p+'6_'+x+'_'+y+'.'+e)}
  (t.he||[]).forEach(k=>ld('he_'+k,'tiles/he_'+k+'.png'));
- const now=new Date();let ti=D.times.findIndex(s=>tDate(s)>now);ti=ti<=0?0:ti-1;
+ /* open on the step running now (its time is the end of the step) */
+ const now=new Date();let ti=D.times.findIndex(s=>tDate(s)>now);if(ti<0)ti=0;
  $('#msg').remove();attr();
  const iss=D.issued.replace(/ IST| IDT/,'').split(' ');
  $('#hsub').innerHTML='<span class="sh">IMS models · collected '+esc(D.made.slice(11,16))+'</span><span class="lg">Rain in 3-hour steps from the IMS models <b>COSMO-IL</b>, <b>ECMWF-IL</b> and <b>ICON-IL</b>; daily highest and lowest temperature from the <b>IMS AI forecast</b>; wind gusts measured at IMS stations (every 30 minutes) and forecast by <b>ECMWF</b> (hourly). Updated every 6 hours; data collected '+esc(D.made)+'.</span>';

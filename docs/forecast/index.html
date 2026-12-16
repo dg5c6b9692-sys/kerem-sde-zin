@@ -142,11 +142,11 @@ new ResizeObserver(()=>document.documentElement.style.setProperty("--hh",documen
 const SITE=/github\.io$/.test(location.hostname);if(SITE)$("#back").hidden=false;
 /* only 3-hour and daily sources (owner, 2026-12-16: "take out the 6 h option including the models that give only 6 h"): rain from the IMS 3-hour model maps, temperature and wind from the IMS AI daily maps */
 const VARS={p:{n:'Rain, 3 h',u:'mm',lo:0,hi:15,sp:8,f:1},t:{n:'Temperature',u:'°C',lo:-4,hi:36,sp:6,f:0},w:{n:'Wind',u:'km/h',lo:0,hi:60,sp:20,f:0}};
-const SRC=[['cos','COSMO-IL'],['ecm','ECMWF-IL'],['icn','ICON-IL'],['cmb','COSMO-IL + ICON-IL'],['rad','IMS radar now'],['tx','Daily highest (IMS AI)'],['tn','Daily lowest (IMS AI)'],['wx','Daily strongest wind (IMS AI)']];
-const ELS={p:['cos','ecm','icn','cmb','rad'],t:['tx','tn'],w:['wx']},AIK={tx:'t',tn:'t',wx:'w'};
-const SH={tx:"Highest",tn:"Lowest",wx:"Strongest",ims:"IMS",cos:"COSMO-IL",ecm:"ECMWF-IL",icn:"ICON-IL",cmb:"Combined",rad:"Radar",ifs:"IFS",gfs:"GFS",avg:"Average",spr:"Disagree"};
-const COL={tx:'#ff7a5c',tn:'#5cb8ff',wx:'#c7f26a',ims:'#ff7a1a',cos:'#ffd23f',ecm:'#ff8fd0',icn:'#7be08a',cmb:'#f2f2f2',rad:'#5ec8ff',ifs:'#4fb3e8',gfs:'#d9a4ff'};
-const NAME={tx:'IMS AI daily highest',tn:'IMS AI daily lowest',wx:'IMS AI daily strongest wind',ims:'IMS forecast',cos:'COSMO-IL',ecm:'ECMWF-IL',icn:'ICON-IL',cmb:'COSMO-IL + ICON-IL average',rad:'IMS radar',ifs:'ECMWF IFS',gfs:'NOAA GFS'};
+const SRC=[['cos','COSMO-IL'],['ecm','ECMWF-IL'],['icn','ICON-IL'],['cmb','COSMO-IL + ICON-IL'],['rad','IMS radar now'],['tx','Daily highest (IMS AI)'],['tn','Daily lowest (IMS AI)'],['wx','Daily strongest wind (IMS AI)'],['gst','Gust forecast (ECMWF)'],['obs','IMS measured gusts']];
+const ELS={p:['cos','ecm','icn','cmb','rad'],t:['tx','tn'],w:['wx','gst','obs']},AIK={tx:'t',tn:'t',wx:'w'};
+const SH={gst:"Gusts",obs:"Measured",tx:"Highest",tn:"Lowest",wx:"Strongest",ims:"IMS",cos:"COSMO-IL",ecm:"ECMWF-IL",icn:"ICON-IL",cmb:"Combined",rad:"Radar",ifs:"IFS",gfs:"GFS",avg:"Average",spr:"Disagree"};
+const COL={gst:'#ffb347',obs:'#ff5ca8',tx:'#ff7a5c',tn:'#5cb8ff',wx:'#c7f26a',ims:'#ff7a1a',cos:'#ffd23f',ecm:'#ff8fd0',icn:'#7be08a',cmb:'#f2f2f2',rad:'#5ec8ff',ifs:'#4fb3e8',gfs:'#d9a4ff'};
+const NAME={gst:'ECMWF gust forecast (9 km, hourly)',obs:'IMS measured gusts, strongest of the last hour',tx:'IMS AI daily highest',tn:'IMS AI daily lowest',wx:'IMS AI daily strongest wind',ims:'IMS forecast',cos:'COSMO-IL',ecm:'ECMWF-IL',icn:'ICON-IL',cmb:'COSMO-IL + ICON-IL average',rad:'IMS radar',ifs:'ECMWF IFS',gfs:'NOAA GFS'};
 const RAMP={
  t:[[0,'#283b9c'],[.18,'#2f86d6'],[.36,'#3fc1b0'],[.52,'#a9de5b'],[.66,'#f7d63c'],[.82,'#f2892b'],[1,'#c4243c']],
  p:[[0,'#9fd8ff'],[.15,'#4fa7f2'],[.4,'#2457d6'],[.7,'#7a2fc4'],[1,'#d02f9c']],
@@ -180,12 +180,12 @@ const fmt=(v,k)=>v==null||isNaN(v)?'–':(VARS[k].f?v.toFixed(1):Math.round(v))+
 /* ---------- fields ---------- */
 const G=()=>D.grid;
 /* model values: the fine Israel grid first, else the coarse outer grid over the region (D.outer) */
-function mVal(f,lat,lon){const v=gridVal(f.grid,lat,lon);if(v!=null||!f.grid2)return v;return gridVal(f.grid2,lat,lon,D.outer.grid)}
+function mVal(f,lat,lon){const v=gridVal(f.grid,lat,lon,f.gg);if(v!=null||!f.grid2)return v;return gridVal(f.grid2,lat,lon,D.outer.grid)}
 function gridVal(arr,lat,lon,gg){const g=gg||G(),fy=(lat-g.lat0)/g.step,fx=(lon-g.lon0)/g.step;if(fx<0||fy<0||fx>g.nx-1||fy>g.ny-1)return null;const i=Math.min(g.nx-2,Math.floor(fx)),j=Math.min(g.ny-2,Math.floor(fy)),a=fx-i,b=fy-j,q=(jj,ii)=>arr[jj*g.nx+ii];const v00=q(j,i),v01=q(j,i+1),v10=q(j+1,i),v11=q(j+1,i+1);if([v00,v01,v10,v11].some(v=>v==null))return null;return(v00*(1-a)+v01*a)*(1-b)+(v10*(1-a)+v11*a)*b}
 const cache=new Map();
 function field(s,k,ti){const key=s+k+ti+(st.h3?'h3':'');if(cache.has(key))return cache.get(key);let f;
  const comb=M=>{const A=['ifs','gfs'].map(m=>M[m][k][ti]);return A[0].map((_,i)=>{const v=A.map(a=>a[i]);if(k==='d'||v.some(x=>x==null))return null;return s==='avg'?(v[0]+v[1])/2:Math.max(...v)-Math.min(...v)})};
- if(AIK[s])f=aiField(s,k,ti);else if(s==='rad')f={cos:true,C:null,cg:null};else if(s==='cmb')f=cmbField(ti);else if(st.h3&&!PIC[s])f={cos:true,C:null,cg:null};else if(s==='avg'||s==='spr')f={grid:comb(D.models),grid2:D.outer?comb(D.outer.models):null};
+ if(s==='gst')f=gstField(k,ti);else if(s==='obs')f={cos:true,C:null,cg:null};else if(AIK[s])f=aiField(s,k,ti);else if(s==='rad')f={cos:true,C:null,cg:null};else if(s==='cmb')f=cmbField(ti);else if(st.h3&&!PIC[s])f={cos:true,C:null,cg:null};else if(s==='avg'||s==='spr')f={grid:comb(D.models),grid2:D.outer?comb(D.outer.models):null};
  else if(PIC[s])f=picField(s,ti);else if(s==='ims')f=imsField(k,ti);else f={grid:D.models[s][k][ti],grid2:D.outer?D.outer.models[s][k][ti]:null};
  cache.set(key,f);return f}
 /* IMS: inverse-distance interpolation of the 175 places onto a 0.05 degree grid; temperature moved to sea level (6.5 C/km) and back to the ground height */
@@ -229,7 +229,17 @@ const AREA_KM=5,DISC=(()=>{const o=[];for(let dy=-AREA_KM;dy<=AREA_KM;dy++)for(l
 function ptVal(s,k,ti){const p=st.pt;if(k!=='p'||s==='ims'||s==='rad')return valAt(s,k,ti,p.lat,p.lon);const key=s+'|'+ti+'|'+(D.axis||'')+'|'+p.lat+','+p.lon;if(pvc.has(key))return pvc.get(key);
  const cl=Math.cos(p.lat*Math.PI/180);let sum=0,n=0;for(const[dy,dx]of DISC){const v=valAt(s,k,ti,p.lat+dy/111.32,p.lon+dx/(111.32*cl));if(v!=null){sum+=v;n++}}
  const r=n>=DISC.length/2?sum/n:null;pvc.set(key,r);return r}
-function valAt(s,k,ti,lat,lon){const f=field(s,k,ti);return f.cos?cosVal(f,lat,lon):f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon)}
+/* wind gusts (owner, 2026-12-16): ECMWF IFS 9 km hourly gust forecast on a 0.15 degree grid (scripts/gust_fc_fetch.sh), and the IMS measured gusts of the last hour at ~65 stations (scripts/ims_gust_obs.sh; on the website refreshed every 30 minutes from data/gusts.json) */
+function gstField(k,ti){const G=D.gust;if(!G||k!=='w'||D.axis!=='hr')return{cos:true,C:null,cg:null};const i=G.t.indexOf(D.times[ti]);return i<0?{cos:true,C:null,cg:null}:{grid:G.v[i],gg:G}}
+let GO=null;
+function obsNear(lat,lon,n){if(!GO)return[];const cl=Math.cos(lat*Math.PI/180);return GO.obs.map(o=>({o,d:Math.hypot((o.lat-lat)*111.2,(o.lon-lon)*111.2*cl)})).sort((a,b)=>a.d-b.d).slice(0,n)}
+function obsVal(lat,lon){const a=obsNear(lat,lon,1)[0];return a&&a.d<=30?a.o.g:null}
+function obsDots(){if(!GO)return;cx.textAlign='center';cx.textBaseline='middle';GO.obs.forEach(o=>{const[sx,sy]=toS(o.lat,o.lon);if(sx<-20||sy<-20||sx>W+20||sy>H+20)return;
+ const c=stepC('w',o.g),r=view.k>=.9?9:7;if(o.gd!=null){const a=(o.gd+180)*Math.PI/180,L=r+9;cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1.6;cx.beginPath();cx.moveTo(sx,sy);cx.lineTo(sx+Math.sin(a)*L,sy-Math.cos(a)*L);cx.stroke()}
+ cx.fillStyle='rgb('+c.map(Math.round).join(',')+')';cx.strokeStyle='#04121f';cx.lineWidth=2;cx.beginPath();cx.arc(sx,sy,r,0,7);cx.fill();cx.stroke();
+ cx.font='700 '+(r>7?11:10)+'px Inter,sans-serif';cx.lineWidth=3;cx.strokeStyle='rgba(4,12,22,.9)';cx.strokeText(o.g,sx,sy-r-8);cx.fillStyle='#fff';cx.fillText(o.g,sx,sy-r-8);
+ if(view.k>=1.4){cx.font='500 10px Inter,sans-serif';cx.strokeText(o.n,sx,sy+r+9);cx.fillStyle='#cfe3f5';cx.fillText(o.n,sx,sy+r+9)}})}
+function valAt(s,k,ti,lat,lon){if(s==='obs')return k==='w'?obsVal(lat,lon):null;const f=field(s,k,ti);return f.cos?cosVal(f,lat,lon):f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon)}
 function imsAlpha(f,lat,lon){const d=fineVal(f,lat,lon,f.dist);if(d==null)return 0;return d<30?1:d>55?0:1-(d-30)/25}
 
 /* ---------- drawing ---------- */
@@ -271,7 +281,7 @@ function draw(){if(!D||!TL||W<2||H<2)return;cx.setTransform(DPR,0,0,DPR,0,0);cx.
  if(s==='rad'){const im=RAD.img[D.times[st.ti]];if(im){const[a0,b0]=toS(RB[0][0],RB[1][1]),[a1,b1]=toS(RB[1][0],RB[0][1]);cx.globalAlpha=.9;cx.imageSmoothingEnabled=false;cx.drawImage(im,a0,b0,a1-a0,b1-b0);cx.imageSmoothingEnabled=true;cx.globalAlpha=1}}
  if(sat)tiles('ref');
  if(k==='w'&&!spr&&s!=='avg')arrows(s);
- labels();marker();blueDots()}
+ if(s==='obs')obsDots();else labels();marker();blueDots()}
 /* blue dots (owner, 2026-12-15): Nir Yitzhak and Sde Boker */
 const BLUE=[[31.2372,34.3567,'Nir Yitzhak'],[30.8745,34.7865,'Sde Boker']];
 function blueDots(){cx.textAlign='left';cx.textBaseline='middle';cx.font='600 12px Inter,sans-serif';BLUE.forEach(([la,lo,n])=>{const[sx,sy]=toS(la,lo);if(sx<-20||sy<-20||sx>W+20||sy>H+20)return;
@@ -294,6 +304,10 @@ function marker(){const[sx,sy]=toS(st.pt.lat,st.pt.lon),[,sy5]=toS(st.pt.lat+ARE
 /* ---------- panel ---------- */
 function series(s,k){return D.times.map((_,ti)=>ptVal(s,k,ti))}
 function panel(){const k=st.v,vd=VARS[k],p=st.pt;$('#pacc').innerHTML='';$('#pname').textContent=p.n;$('#pcoord').textContent=p.lat.toFixed(3)+', '+p.lon.toFixed(3)+(p.farm?' · the vineyard':'')+' · click the map to choose another place';
+ if(st.s==='obs'){const L=obsNear(p.lat,p.lon,6),hm=GO.t.slice(11,16);$('#pnow').textContent='IMS measured gusts, last hour to '+hm+' (km/h)';$('#chart').innerHTML='';
+  $('#prows').innerHTML=L.map(x=>'<div class="row"><span class="k"><i style="background:rgb('+stepC('w',x.o.g).map(Math.round).join(',')+')"></i>'+esc(x.o.n)+' <small style="opacity:.7">'+Math.round(x.d)+' km</small></span><span class="tr"><i style="width:'+Math.min(100,x.o.g)+'%;background:'+COL.obs+'"></i></span><b>'+x.o.g+'</b></div>').join('');
+  const a=L[0];$('#pfind').innerHTML='<div class="find">'+(a?'Nearest IMS station: <b>'+esc(a.o.n)+'</b> ('+Math.round(a.d)+' km): strongest gust <b>'+a.o.g+' km/h</b> at '+esc(a.o.gt)+(a.o.ws!=null?', mean wind '+a.o.ws+' km/h at '+esc(a.o.lt):'')+'.':'')+' Measured, not a forecast: the strongest 10-minute gust of the last hour at each IMS station (IMS station time).</div>';
+  $('#pmini').innerHTML='<span class="pn">IMS measured gusts</span>'+(a?'<span>'+esc(a.o.n)+' <b>'+a.o.g+'</b> km/h at '+esc(a.o.gt)+'</span>':'')+'<span style="opacity:.7">last hour to '+esc(hm)+'</span>';return}
  if(st.s==='rad'){const t=D.times[st.ti],hm=t.slice(11,16);$('#pnow').textContent='IMS rain radar, picture of '+hm;$('#prows').innerHTML='';$('#chart').innerHTML='';
   $('#pfind').innerHTML='<div class="find">IMS rain radar at <b>'+esc(hm)+'</b> ('+esc(radAgo(t))+'): colours show how hard it rains now, in mm per hour. The radar has no forecast: choose COSMO-IL, ICON-IL or Combined for the coming hours.</div>';
   $('#pmini').innerHTML='<span class="pn">IMS rain radar</span><span>picture of <b>'+esc(hm)+'</b> · '+esc(radAgo(t))+'</span><span style="opacity:.7">mm/h</span>';return}
@@ -306,9 +320,10 @@ function panel(){const k=st.v,vd=VARS[k],p=st.pt;$('#pacc').innerHTML='';$('#pna
  const ext=(a,f)=>{let b=-1;a.forEach((v,i)=>{if(v!=null&&(b<0||f(v,a[b])))b=i});return b};
  $('#pfind').innerHTML='<div class="find">'+(k==='p'?('In 3-hour steps to '+esc(tFmt(D.times[D.times.length-1]))+': '+S.map((s,i)=>esc(NAME[s])+' <b>'+fmt(sum(all[i]),'p')+' mm</b>').join(', ')+'.'+(best?' The forecasts differ most on '+esc(tFmt(D.times[best.ti]))+' ('+fmt(best.g,k)+' '+esc(vd.u)+' apart).':'')):
   k==='t'?(()=>{const a=all[S.indexOf('tx')]||[],b=all[S.indexOf('tn')]||[],i=ext(a,(x,y)=>x>y),j=ext(b,(x,y)=>x<y);return 'IMS AI, daily, '+D.times.length+' days: warmest <b>'+fmt(a[i],'t')+' °C</b> on '+esc(tFmt(D.times[i]||D.times[0]))+', coldest night <b>'+fmt(b[j],'t')+' °C</b> on '+esc(tFmt(D.times[j]||D.times[0]))+'. Values are the middle of the IMS 2 °C colour step.'})():
+  st.s==='gst'?(()=>{const a=all[0]||[],i=ext(a,(x,y)=>x>y);return 'ECMWF gust forecast, hourly to '+esc(tFmt(D.times[D.times.length-1]))+': strongest gust <b>'+fmt(a[i],'w')+' km/h</b> on '+esc(tFmt(D.times[i]||D.times[0]))+'.'})():
   (()=>{const a=all[0]||[],i=ext(a,(x,y)=>x>y);return 'IMS AI, daily, '+D.times.length+' days: strongest wind <b>'+fmt(a[i],'w')+' km/h</b> on '+esc(tFmt(D.times[i]||D.times[0]))+'. Values are the middle of the IMS colour step.'})())+'</div>';
  chart(all)}
-const PS=()=>st.v==='p'?['cos','ecm','icn'].filter(picOK).concat(picOK('cmb')?['cmb']:[]):ELS[st.v].filter(picOK);
+const PS=()=>st.v==='w'?[st.s]:st.v==='p'?['cos','ecm','icn'].filter(picOK).concat(picOK('cmb')?['cmb']:[]):ELS[st.v].filter(picOK);
 const sum=a=>a.reduce((s,v)=>s+(v||0),0);
 function chart(all){const svg=$('#chart'),w=svg.clientWidth||320,h=210,m={l:34,r:8,t:10,b:26},iw=w-m.l-m.r,ih=h-m.t-m.b,k=st.v,n=D.times.length;
  const vs=all.flat().filter(v=>v!=null);let lo=Math.min(...vs),hi=Math.max(...vs);if(k==='p'){lo=0;hi=Math.max(2,hi)}const pad=(hi-lo)*.1||1;lo=k==='p'?0:Math.floor(lo-pad);hi=Math.ceil(hi+pad);
@@ -324,7 +339,7 @@ function chart(all){const svg=$('#chart'),w=svg.clientWidth||320,h=210,m={l:34,r
 function niceStep(x){const p=10**Math.floor(Math.log10(x)),f=x/p;return(f<1.5?1:f<3?2:f<7?5:10)*p}
 
 /* ---------- controls ---------- */
-const picOK=k=>AIK[k]?!!(D&&D.ai&&AIK[k]===st.v):!!(D&&st.v==='p'&&(k==='rad'?RAD.t.length:k==='cmb'?D.cosmo&&D.iconil:D[PIC[k]]));
+const picOK=k=>k==='gst'?!!(D&&D.gust&&st.v==='w'):k==='obs'?!!(D&&GO&&GO.obs&&GO.obs.length&&st.v==='w'):AIK[k]?!!(D&&D.ai&&AIK[k]===st.v):!!(D&&st.v==='p'&&(k==='rad'?RAD.t.length:k==='cmb'?D.cosmo&&D.iconil:D[PIC[k]]));
 function srcs(){return SRC.filter(([k])=>ELS[st.v].includes(k)&&picOK(k))}
 function segs(){st.h3=st.v==='p';if(!srcs().some(x=>x[0]===st.s)){const L=srcs().map(x=>x[0]);st.s=L.includes('cmb')?'cmb':L[0]||ELS[st.v][0]}$('#segV').innerHTML=Object.entries(VARS).map(([k,v])=>'<button data-v="'+k+'" aria-pressed="'+(st.v===k)+'">'+(k==='p'&&st.h3?'Rain, 3 h':v.n)+'</button>').join('');
  {const th=$('#th');if(th)th.hidden=true}
@@ -364,8 +379,10 @@ $('#tprev').onclick=()=>{if(D)setT(st.ti-1)};$('#tnext').onclick=()=>{if(D)setT(
 $('#lay').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.lay=b.dataset.l;$('#lay').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));attr();draw();save()};
 function save(){try{localStorage.setItem('fcmap-v1',JSON.stringify({v:st.v,s:st.s,op:st.op,lay:st.lay}))}catch(e){}}
 /* the time axis follows the view: 6-hour steps, 3-hour steps (COSMO-IL, ICON-IL, Combined) or the radar pictures of the last 2 hours */
-function axisFix(){if(!D)return;const want=st.s==='rad'&&RAD.t.length?'rad':st.v==='p'?'h3':'day';if(D.axis===want)return;
- const t=D.times[st.ti],was=D.axis;D.times=want==='rad'?RAD.t:want==='h3'?D.T3:D.TD;D.axis=want;cache.clear();pvc.clear();let i;
+function axisFix(){if(!D)return;const want=st.s==='rad'&&RAD.t.length?'rad':st.v==='p'?'h3':st.s==='gst'?'hr':st.s==='obs'?'obs':'day';if(D.axis===want)return;
+ const t=D.times[st.ti],was=D.axis;D.times=want==='rad'?RAD.t:want==='h3'?D.T3:want==='hr'?D.TH:want==='obs'?[GO.t]:D.TD;D.axis=want;cache.clear();pvc.clear();let i;
+ if(want==='obs'){st.ti=0;return}
+ if(want==='hr'&&was!=='h3'){const n=new Date();i=D.times.findIndex(x=>tDate(x)>n);st.ti=Math.max(0,i<=0?0:i-1);return}
  if(want==='day'){const d=(was==='rad'||!t)?dStr(new Date()):t.slice(0,10);i=D.times.findIndex(x=>x.slice(0,10)>=d);st.ti=Math.max(0,i);return}
  if(want==='rad')i=D.times.length-1;else if(was==='rad'||!t){const n=new Date();i=D.times.findIndex(x=>tDate(x)>n);i=i<=0?0:i-1}else{i=D.times.indexOf(t);if(i<0){i=D.times.findIndex(x=>x>=t);if(i<0)i=D.times.length-1}}
  st.ti=Math.max(0,i)}
@@ -376,7 +393,7 @@ $('#segS').onclick=e=>{const b=e.target.closest('button');if(b){st.s=b.dataset.s
 /* play steps only through the times the chosen model has (COSMO-IL and ICON-IL end at +90 h, ECMWF-IL at +120 h) */
 function hasT(i){if(st.s==='rad')return true;return ptVal(st.s,st.v,i)!=null}
 function nextT(){const n=D.times.length;for(let s=1;s<=n;s++){const i=(st.ti+s)%n;if(hasT(i))return i}return st.ti+1>=n?0:st.ti+1}
-function tlTxt(u){if(st.s==='rad')return 'IMS rain radar, '+radAgo(D.times[st.ti]);const v=ptVal(st.s,st.v,st.ti);if(v!=null)return (AIK[st.s]?SH[st.s].toLowerCase()+' ':'')+fmt(v,st.v)+u+(st.v==='p'&&st.s!=='ims'?' · mean within '+AREA_KM+' km of ':' at ')+st.pt.n;
+function tlTxt(u){if(st.s==='rad')return 'IMS rain radar, '+radAgo(D.times[st.ti]);const v=ptVal(st.s,st.v,st.ti);if(v!=null)return (st.s==='obs'?'measured gust ':st.s==='gst'?'gust ':AIK[st.s]?SH[st.s].toLowerCase()+' ':'')+fmt(v,st.v)+u+(st.v==='p'&&st.s!=='ims'?' · mean within '+AREA_KM+' km of ':' at ')+st.pt.n;
  const C=PIC[st.s]?D[PIC[st.s]]:null;return 'no '+SH[st.s]+' data at this time'+(C&&C.t.length?' (it runs to '+tFmt(C.t[C.t.length-1])+')':'')}
 let timer=null;$('#play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('#play').textContent='▶';return}$('#play').textContent='❚❚';timer=setInterval(()=>setT(nextT()),900)};
 function fit(){const a=[29.0,33.0],b=[34.5,36.0],x0=wx(a[1]),x1=wx(b[1]),y0=wy(b[0]),y1=wy(a[0]);view.k=Math.min(W/(x1-x0),(H-30)/(y1-y0));view.x=(x0+x1)/2-W/2/view.k;view.y=(y0+y1)/2-(H/2)/view.k}
@@ -410,10 +427,14 @@ function prepPic(){D.times6=D.times;D.axis='6';const all=new Set();
   for(let i=1;i<C.t3.length;i+=2){const a=C.c3d[i-1],b=C.c3d[i];let o='';for(let n=0;n<a.length;n++){const v=CRV[a.charCodeAt(n)-48]+CRV[b.charCodeAt(n)-48];let k=0;while(k<RTH.length&&v>=RTH[k])k++;o+=String.fromCharCode(48+k)}C.t.push(C.t3[i]);C.c.push(o)}
   C.t3.forEach(t=>all.add(t))});
  const now=new Date(Date.now()-3*3600e3);D.T3=[...all].sort().filter(t=>tDate(t)>now||all.size<3);
+ const nh=new Date(Date.now()-3600e3);D.TH=D.gust?D.gust.t.filter(t=>tDate(t)>nh):[];
  /* the AI days from today on (UTC days, shown as dates) */
  const td=dStr(new Date());D.TD=D.ai?D.ai.t.filter(t=>t.slice(0,10)>=td):[]}
 function dStr(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function setH3(){st.h3=st.v==='p';refresh()}
+function loadGusts(){if(!SITE||!D)return;fetch('../data/gusts.json?nc='+Date.now()).then(r=>r.ok?r.json():null).then(g=>{if(!g||!g.obs||!g.obs.length||(GO&&GO.t>=g.t))return;const had=!!GO;GO=g;
+ if(st.s==='obs'){D.axis=null;refresh()}else if(!had&&st.v==='w')segs();else draw()}).catch(()=>{})}
+setInterval(()=>{if(!document.hidden)loadGusts()},10*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadGusts()});
 Promise.all([fetch('tiles/tiles.json').then(r=>r.json()),fetch(SITE?'../data/forecast.json':'data.json').then(r=>r.json())]).then(([t,d])=>{TL=t;D=d;prepPic();
  const ld=(key,src)=>{const im=new Image();im.onload=()=>requestAnimationFrame(draw);im.src=src;imgs[key]=im};
  for(let x=t.x0;x<=t.x1;x++)for(let y=t.y0;y<=t.y1;y++)for(const[p,e]of[['img','jpg'],['ref','png'],['cyc','png']])ld(p+'_'+x+'_'+y,'tiles/'+p+'_'+x+'_'+y+'.'+e);
@@ -422,11 +443,11 @@ Promise.all([fetch('tiles/tiles.json').then(r=>r.json()),fetch(SITE?'../data/for
  const now=new Date();let ti=D.times.findIndex(s=>tDate(s)>now);ti=ti<=0?0:ti-1;
  $('#msg').remove();attr();
  const iss=D.issued.replace(/ IST| IDT/,'').split(' ');
- $('#hsub').innerHTML='<span class="sh">IMS models · collected '+esc(D.made.slice(11,16))+'</span><span class="lg">Rain in 3-hour steps from the IMS models <b>COSMO-IL</b>, <b>ECMWF-IL</b> and <b>ICON-IL</b>; daily highest and lowest temperature and strongest wind from the <b>IMS AI forecast</b>. Updated every 6 hours; data collected '+esc(D.made)+'.</span>';
- $('#about').innerHTML=['Rain: COSMO-IL (2.8 km), ECMWF-IL and ICON-IL from the IMS model maps in 3-hour steps to +90 hours (model_maps, precip3hr). IMS publishes them only as pictures; scripts/il_rain_fetch.sh reads every map back into numbers on a 0.025° grid by matching each pixel to the IMS colour steps, so a value is the middle of its step (for example 1–3 mm shows as 2). Area 29.0–34.5° N, 33.0–36.0° E.'+(D.cosmo?' COSMO run '+esc(D.cosmo.run)+'.':'')+(D.ifsil?' ECMWF run '+esc(D.ifsil.run)+'.':'')+(D.iconil?' ICON-IL run '+esc(D.iconil.run)+'.':''),'Combined: the average of COSMO-IL and ICON-IL, cell by cell. At the chosen place the rain is the mean of every point within '+AREA_KM+' km.','Temperature and wind: the IMS AI forecast (ims.gov.il/he/AIForecast), daily maps of the highest and lowest temperature and the strongest wind for 15 days (UTC days), read the same way by scripts/ims_ai_fetch.sh: temperature in 2 °C steps, wind in the IMS km/h steps.'+(D.ai?' AI run '+esc(D.ai.run)+'.':''),'IMS radar (website only): the IMS rain radar picture every 5 minutes for the last 2 hours, loaded live from ims.gov.il; it shows rain now (mm per hour), not a forecast.','Only 3-hour and daily sources are used (owner, 16 Dec 2026): the 6-hour ECMWF IFS, NOAA GFS and IMS place forecasts were taken out.','Data collected '+esc(D.made)+'; the website updates it every 6 hours.','Map: Esri World Imagery and reference layer; street map CyclOSM, data © OpenStreetMap contributors.'].map(s=>'<li>'+s+'</li>').join('');
+ $('#hsub').innerHTML='<span class="sh">IMS models · collected '+esc(D.made.slice(11,16))+'</span><span class="lg">Rain in 3-hour steps from the IMS models <b>COSMO-IL</b>, <b>ECMWF-IL</b> and <b>ICON-IL</b>; daily highest and lowest temperature and strongest wind from the <b>IMS AI forecast</b>; wind gusts measured at IMS stations (every 30 minutes) and forecast by <b>ECMWF</b> (hourly). Updated every 6 hours; data collected '+esc(D.made)+'.</span>';
+ $('#about').innerHTML=['Rain: COSMO-IL (2.8 km), ECMWF-IL and ICON-IL from the IMS model maps in 3-hour steps to +90 hours (model_maps, precip3hr). IMS publishes them only as pictures; scripts/il_rain_fetch.sh reads every map back into numbers on a 0.025° grid by matching each pixel to the IMS colour steps, so a value is the middle of its step (for example 1–3 mm shows as 2). Area 29.0–34.5° N, 33.0–36.0° E.'+(D.cosmo?' COSMO run '+esc(D.cosmo.run)+'.':'')+(D.ifsil?' ECMWF run '+esc(D.ifsil.run)+'.':'')+(D.iconil?' ICON-IL run '+esc(D.iconil.run)+'.':''),'Combined: the average of COSMO-IL and ICON-IL, cell by cell. At the chosen place the rain is the mean of every point within '+AREA_KM+' km.','Temperature and wind: the IMS AI forecast (ims.gov.il/he/AIForecast), daily maps of the highest and lowest temperature and the strongest wind for 15 days (UTC days), read the same way by scripts/ims_ai_fetch.sh: temperature in 2 °C steps, wind in the IMS km/h steps.'+(D.ai?' AI run '+esc(D.ai.run)+'.':''),'Wind gusts: IMS has no gust forecast. Gust forecast = ECMWF IFS 9 km, hourly to +90 h, from Open-Meteo on a 0.15° grid (not IMS). IMS measured gusts = the strongest 10-minute gust of the last hour at about 65 IMS stations (public IMS last-hour file, IMS station time), with an arrow where the gust blew to; on the website refreshed every 30 minutes.'+(GO?' Measured to '+esc(GO.t.slice(0,16))+'.':''),'IMS radar (website only): the IMS rain radar picture every 5 minutes for the last 2 hours, loaded live from ims.gov.il; it shows rain now (mm per hour), not a forecast.','Only 3-hour and daily sources are used (owner, 16 Dec 2026): the 6-hour ECMWF IFS, NOAA GFS and IMS place forecasts were taken out.','Data collected '+esc(D.made)+'; the website updates it every 6 hours.','Map: Esri World Imagery and reference layer; street map CyclOSM, data © OpenStreetMap contributors.'].map(s=>'<li>'+s+'</li>').join('');
 
  /* every opening starts on Rain in 3-hour steps, COSMO-IL + ICON-IL combined (owner, 2026-12-15); the map layer choice is still remembered */
- st.ti=ti;st.v='p';st.s=picOK('cmb')?'cmb':'cos';setH3()}).catch(e=>{($('#msg')||$('#hsub')).textContent='Could not load the forecast: '+e.message+' '+(e.stack||'').split('\n')[0]});
+ st.ti=ti;st.v='p';st.s=picOK('cmb')?'cmb':'cos';GO=D.gobs&&D.gobs.obs?D.gobs:null;setH3();loadGusts()}).catch(e=>{($('#msg')||$('#hsub')).textContent='Could not load the forecast: '+e.message+' '+(e.stack||'').split('\n')[0]});
 }
 </script>
 </body></html>

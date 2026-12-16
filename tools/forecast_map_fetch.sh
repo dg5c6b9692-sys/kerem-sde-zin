@@ -39,8 +39,14 @@ rm -rf $T
 # precip3hr maps, since 2026-12-16) and ICON-IL (.iconil); IMS AI daily max/min temperature and max wind (.ai, ims_ai_fetch.sh, 15 days).
 # A failed model must not stop the run (set -e): its copy is taken from the previous forecast.json (site copy) when there is one.
 PREV=""; for f in docs/data/forecast.json web/docs/data/forecast.json; do [[ -s $f ]] && { PREV=$f; break }; done
-for pm in cosmo3:cosmo ifs3:ifsil icon3:iconil ai:ai; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
-  ok=0; if [[ $m == ai ]]; then zsh ${0:A:h}/ims_ai_fetch.sh "$tmp" >&2 && ok=1; else zsh ${0:A:h}/il_rain_fetch.sh ${m%3} "$tmp" >&2 && ok=1; fi
+# Wind gusts (2026-12-16): .gust = ECMWF IFS 9 km hourly gust forecast (gust_fc_fetch.sh), .gobs = IMS measured gusts of the last hour (ims_gust_obs.sh; the 30-minute job also writes docs/data/gusts.json).
+for pm in cosmo3:cosmo ifs3:ifsil icon3:iconil ai:ai gust:gust gobs:gobs; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
+  ok=0; case $m in
+    ai) zsh ${0:A:h}/ims_ai_fetch.sh "$tmp" >&2 && ok=1;;
+    gust) zsh ${0:A:h}/gust_fc_fetch.sh "$tmp" >&2 && ok=1;;
+    gobs) bash ${0:A:h}/ims_gust_obs.sh ${0:A:h}/ims_stations.json "$tmp" >&2 && ok=1;;
+    *) zsh ${0:A:h}/il_rain_fetch.sh ${m%3} "$tmp" >&2 && ok=1;;
+  esac
   if (( ok )); then jq -c --slurpfile c "$tmp" --arg k $key '. + {($k): $c[0]}' $OUT > $OUT.tmp && mv $OUT.tmp $OUT
   elif [[ -n $PREV ]] && jq -e --arg k $key 'has($k)' $PREV >/dev/null; then jq -c --slurpfile p $PREV --arg k $key '. + {($k): $p[0][$k]}' $OUT > $OUT.tmp && mv $OUT.tmp $OUT; echo "$m: failed, previous $key kept" >&2
   else echo "$m: failed, no previous $key" >&2; fi; rm -f "$tmp"; done

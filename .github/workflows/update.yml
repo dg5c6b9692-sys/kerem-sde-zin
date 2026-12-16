@@ -30,5 +30,10 @@ jobs:
             else
               echo "download refused or failed: keeping the old data"
             fi
+            # IMS measured wind gusts (2026-12-16): strongest gust of the last hour at ~65 stations, for the forecast map's wind page
+            if bash tools/ims_gust_obs.sh tools/ims_stations.json docs/data/gusts.json; then
+              git add docs/data/gusts.json
+              git commit -qm "IMS gusts" && git push || true
+            fi
             if [ "$i" -lt 4 ]; then sleep 1800; fi
           done

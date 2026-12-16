@@ -49,12 +49,16 @@ canvas#map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 #play{width:44px;height:44px;border-radius:50%;border:0;background:var(--acc);color:#1a0a00;font-size:15px;cursor:pointer}
 .step{width:34px;height:44px;border-radius:9px;border:1px solid var(--line);background:#0e1f35;color:var(--ink);font-size:18px;cursor:pointer}
 #days{grid-area:auto;position:relative;display:flex;gap:0;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
-.day{flex:1 1 0;display:flex;flex-direction:column;gap:3px;min-width:0}
-.day .dl{font:600 12px Inter,sans-serif;color:var(--mute);text-align:center;white-space:nowrap;overflow:hidden}
+.day{flex:1 1 0;display:flex;flex-direction:column;gap:2px;min-width:0;position:relative}
+/* time bar (owner, 2026-12-16): the date UNDER the bars, a clear line between days and a fine line every 3 hours (one slot = one step) */
+.day+.day::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;background:rgba(255,255,255,.38);pointer-events:none}
+.day .dl{margin-top:2px;font:600 12px Inter,sans-serif;color:var(--mute);text-align:center;white-space:nowrap;overflow:hidden}
 .day.on .dl{color:var(--ink)}
 /* the rain bar (owner, 2026-12-15): bars grow with the mm, half transparent, standing on one line across the whole width */
 
-.cells{display:flex;gap:2px;height:70px;align-items:flex-end;padding:15px 2px 0;border-bottom:2px solid rgba(255,255,255,.5)}
+.cells{display:flex;gap:0;height:70px;align-items:flex-end;padding:15px 0 0;border-bottom:2px solid rgba(255,255,255,.5);background-image:linear-gradient(to right,rgba(255,255,255,.13) 1px,transparent 1px);background-size:calc(100% / var(--n,1)) 100%;background-repeat:repeat-x;background-position:0 0}
+.day:first-child .cells{background-position:calc(100% / var(--n,1)) 0}
+.cell{margin:0 1px}
 .cell{position:relative}.bv{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:1px;font:700 10.5px Inter,sans-serif;color:#fff;text-shadow:0 0 3px #000;white-space:nowrap;pointer-events:none}
 .dt{font:700 11px Inter,sans-serif;color:#8fd0ff;text-align:center;white-space:nowrap;overflow:hidden;min-height:13px}.dt.no{color:var(--mute);font-weight:500;opacity:.6}
 .cell{flex:1;border-radius:3px 3px 0 0;min-height:3px;opacity:.8}.cell.z{min-height:0;height:0!important}
@@ -93,14 +97,14 @@ aside .sub{color:var(--mute);font-size:13px;margin:2px 0 10px}
 details{margin-top:12px;font-size:13px;color:var(--mute)}details summary{cursor:pointer;color:var(--ink);min-height:30px}
 details li{margin-bottom:4px}
 a{color:var(--sky)}
-@media(max-width:900px){#pmini{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;padding:6px 10px 4px;background:var(--bg);border-top:1px solid var(--line);font-size:12.5px;line-height:1.25}
+@media(max-width:900px){#pmini{display:none!important;flex-wrap:wrap;align-items:center;gap:3px 10px;padding:6px 10px 4px;background:var(--bg);border-top:1px solid var(--line);font-size:12.5px;line-height:1.25}
  #pmini .pn{font-weight:700;margin-right:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pmini span{white-space:nowrap}#pmini i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:1px}#pmini b{font-variant-numeric:tabular-nums}
  .app{grid-template-columns:1fr;height:auto}.main{height:calc(100dvh - var(--hh,70px));min-height:500px}aside{border-left:0;border-top:1px solid var(--line)}}
 @media(max-width:600px){header{padding:calc(8px + env(safe-area-inset-top)) 12px 6px}h1{font-size:20px}header p{font-size:12px}
  .bar{flex-wrap:wrap;gap:6px;padding:6px 8px}.seg.var{width:100%}.seg.var button{flex:1;padding:0 4px;font-size:13px}.seg.src{width:100%}.seg.src button{flex:1 1 auto;padding:0 3px;font-size:12px}.seg button{min-height:34px}
  .leg{font-size:11px;padding:5px 8px;width:min(210px,calc(100% - 64px))}.leg .bar{height:6px;margin:3px 0 1px}
  .tl{gap:5px;padding:6px 8px calc(8px + env(safe-area-inset-bottom))}
- #tlab{padding:5px 8px}#tlab .sv b{font-size:19px}#tlab .hd{font-size:12.5px}.day .dl{font-size:11px}.cells{height:62px;gap:1px;padding:14px 1px 0}}
+ #tlab{padding:5px 8px}#tlab .sv b{font-size:19px}#tlab .hd{font-size:12.5px}.day .dl{font-size:11px}.cells{height:62px;padding:14px 0 0}}
 .sh{display:none}
 @media(max-width:1500px){.seg .lg{display:none}.seg .sh{display:inline}}
 @media(max-width:600px){.lg{display:none}.sh{display:inline}}
@@ -328,7 +332,8 @@ function panel(){const k=st.v,vd=VARS[k],p=st.pt;$('#pacc').innerHTML='';$('#pna
  if(k==='p'){const d=tDate(D.times[st.ti]),R=S.map(s=>dayAcc(s,st.ti)),A=R.map(r=>r&&r.v),am=Math.max(5,...A.filter(v=>v!=null)),pr=R.find(r=>r&&(r.a||r.b));$('#pacc').innerHTML='<h3>Accumulated 24 h on <b>'+esc(DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()])+'</b>, 00:00–24:00 (mm, within '+AREA_KM+' km)'+(pr?'<br><small style="font-weight:400">'+esc(dayTxt(pr))+'</small>':'')+'</h3><div class="rows">'+S.map((s,i)=>'<div class="row"><span class="k"><i style="background:'+COL[s]+'"></i>'+esc(SH[s])+'</span><span class="tr"><i style="width:'+(A[i]==null?0:Math.min(100,A[i]/am*100))+'%;background:'+COL[s]+'"></i></span><b>'+(A[i]==null?'–':fmt(A[i],'p'))+'</b></div>').join('')+'</div>'}
  const all=S.map(s=>series(s,k));let best=null;all[0].forEach((_,ti)=>{const v=all.map(a=>a[ti]).filter(x=>x!=null);if(v.length<2)return;const g=Math.max(...v)-Math.min(...v);if(!best||g>best.g)best={g,ti}});
  const ext=(a,f)=>{let b=-1;a.forEach((v,i)=>{if(v!=null&&(b<0||f(v,a[b])))b=i});return b};
- $('#pfind').innerHTML='<div class="find">'+(k==='p'?('In 3-hour steps to '+esc(tFmt(D.times[D.times.length-1]))+': '+S.map((s,i)=>esc(NAME[s])+' <b>'+fmt(sum(all[i]),'p')+' mm</b>').join(', ')+'.'+(best?' The forecasts differ most on '+esc(tFmt(D.times[best.ti]))+' ('+fmt(best.g,k)+' '+esc(vd.u)+' apart).':'')):
+ /* the summary box is no longer shown for rain, temperature and gusts (owner, 2026-12-16: "take away the big box with the text"); kept for Radar and Measured */
+ $('#pfind').innerHTML='';if(0)$('#pfind').innerHTML='<div class="find">'+(k==='p'?('In 3-hour steps to '+esc(tFmt(D.times[D.times.length-1]))+': '+S.map((s,i)=>esc(NAME[s])+' <b>'+fmt(sum(all[i]),'p')+' mm</b>').join(', ')+'.'+(best?' The forecasts differ most on '+esc(tFmt(D.times[best.ti]))+' ('+fmt(best.g,k)+' '+esc(vd.u)+' apart).':'')):
   k==='t'?(()=>{const a=all[S.indexOf('tx')]||[],b=all[S.indexOf('tn')]||[],i=ext(a,(x,y)=>x>y),j=ext(b,(x,y)=>x<y);return 'IMS AI, daily, '+D.times.length+' days: warmest <b>'+fmt(a[i],'t')+' °C</b> on '+esc(tFmt(D.times[i]||D.times[0]))+', coldest night <b>'+fmt(b[j],'t')+' °C</b> on '+esc(tFmt(D.times[j]||D.times[0]))+'. Values are the middle of the IMS 2 °C colour step.'})():
   st.s==='gst'?(()=>{const a=all[0]||[],i=ext(a,(x,y)=>x>y);return 'ECMWF gust forecast, hourly to '+esc(tFmt(D.times[D.times.length-1]))+': strongest gust <b>'+fmt(a[i],'w')+' km/h</b> on '+esc(tFmt(D.times[i]||D.times[0]))+'.'})():
   (()=>{const a=all[0]||[],i=ext(a,(x,y)=>x>y);return 'IMS AI, daily, '+D.times.length+' days: strongest wind <b>'+fmt(a[i],'w')+' km/h</b> on '+esc(tFmt(D.times[i]||D.times[0]))+'. Values are the middle of the IMS colour step.'})())+'</div>';
@@ -390,8 +395,8 @@ function renderTL(){const rd=st.s==='rad',k=st.v,spr=st.s==='spr',vd=VARS[k],R=s
  const groups=[];D.times.forEach((t,i)=>{const d=tDate(t),key=d.toDateString();let g=groups[groups.length-1];if(!g||g.key!==key){g={key:key,d:d,c:[]};groups.push(g)}g.c.push(i)});
  /* many narrow days (the 15 AI days on a phone): the date number only */
  const narrow=($('#days').clientWidth||800)/groups.length<58;
- $('#days').innerHTML=groups.map(g=>{const isR=k==='p'&&!spr&&!rd,tot=g.c.reduce((a,i)=>a+(vals[i]||0),0);let mx=-1;if(isR)g.c.forEach(i=>{if(vals[i]>=.1&&(mx<0||vals[i]>vals[mx]))mx=i});return '<div class="day"><span class="dl">'+(narrow?g.d.getDate():DAYS[g.d.getDay()]+' '+g.d.getDate())+'</span><div class="cells">'+g.c.map(i=>{const v=vals[i],c=rd?[94,200,255]:(v==null?null:colOf(k,spr,v,R,lo,hi))||[60,70,80],rain=k==='p'&&!spr&&!rd,hgt=rd?45:v==null?10:rain?(v<=0?0:Math.max(10,Math.min(100,v/Math.max(vmax,1)*100))):Math.max(12,Math.min(100,(v-vmin)/((vmax-vmin)||1)*100));
-  return '<div class="cell'+(tDate(D.times[i])<past&&!rd?' past':'')+(v==null&&!rd?' nd':'')+(rain&&v!=null&&v<=0?' z':'')+'" data-i="'+i+'" title="'+esc(tFmt(D.times[i])+': '+(rd?'IMS radar':v==null?'no '+SH[st.s]+' data':fmt(v,k)))+'" style="height:'+hgt.toFixed(0)+'%;background:rgb('+c.map(Math.round).join(',')+')">'+(i===mx||(D.axis==='day'&&v!=null)?'<span class="bv">'+fmt(vals[i],k)+'</span>':'')+'</div>'}).join('')+'</div>'+(isR?'<span class="dt'+(tot>=.1?'':' no')+'">'+(tot>=.1?fmt(tot,'p')+' mm':'dry')+'</span>':'')+'</div>'}).join('');
+ $('#days').innerHTML=groups.map(g=>{const isR=k==='p'&&!spr&&!rd,tot=g.c.reduce((a,i)=>a+(vals[i]||0),0);let mx=-1;if(isR)g.c.forEach(i=>{if(vals[i]>=.1&&(mx<0||vals[i]>vals[mx]))mx=i});const dl='<span class="dl">'+(narrow?g.d.getDate():DAYS[g.d.getDay()]+' '+g.d.getDate())+'</span>';return '<div class="day"><div class="cells" style="--n:'+g.c.length+'">'+g.c.map(i=>{const v=vals[i],c=rd?[94,200,255]:(v==null?null:colOf(k,spr,v,R,lo,hi))||[60,70,80],rain=k==='p'&&!spr&&!rd,hgt=rd?45:v==null?10:rain?(v<=0?0:Math.max(10,Math.min(100,v/Math.max(vmax,1)*100))):Math.max(12,Math.min(100,(v-vmin)/((vmax-vmin)||1)*100));
+  return '<div class="cell'+(tDate(D.times[i])<past&&!rd?' past':'')+(v==null&&!rd?' nd':'')+(rain&&v!=null&&v<=0?' z':'')+'" data-i="'+i+'" title="'+esc(tFmt(D.times[i])+': '+(rd?'IMS radar':v==null?'no '+SH[st.s]+' data':fmt(v,k)))+'" style="height:'+hgt.toFixed(0)+'%;background:rgb('+c.map(Math.round).join(',')+')">'+(i===mx||(D.axis==='day'&&v!=null)?'<span class="bv">'+fmt(vals[i],k)+'</span>':'')+'</div>'}).join('')+'</div>'+dl+(isR?'<span class="dt'+(tot>=.1?'':' no')+'">'+(tot>=.1?fmt(tot,'p')+' mm':'dry')+'</span>':'')+'</div>'}).join('');
  $('#days').setAttribute('aria-valuemin',0);$('#days').setAttribute('aria-valuemax',D.times.length-1)}
 function tlAt(e){let best=null,bd=1e9;$('#days').querySelectorAll('.cell').forEach(c=>{const r=c.getBoundingClientRect(),d=Math.abs(e.clientX-(r.left+r.width/2));if(d<bd){bd=d;best=c}});if(best&&+best.dataset.i!==st.ti)setT(+best.dataset.i)}
 let tlDrag=false;

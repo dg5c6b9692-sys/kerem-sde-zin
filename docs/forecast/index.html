@@ -36,8 +36,9 @@ canvas#map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 #fsBtn{position:fixed;z-index:50;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(14,31,53,.92);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
 #fsBtn svg{width:20px;height:20px}
 header{padding-right:calc(64px + env(safe-area-inset-right))}
-body.fs header,body.fs .bar,body.fs aside,body.fs .tl,body.fs #lay,body.fs #pmini{display:none!important}
-body.fs .app{grid-template-columns:1fr;height:100dvh;min-height:0}body.fs .main{height:100dvh;min-height:0;grid-template-rows:minmax(0,1fr)}
+body.fs header,body.fs .bar,body.fs aside,body.fs #lay,body.fs #pmini{display:none!important}
+body.fs .app{grid-template-columns:1fr;height:100dvh;min-height:0}body.fs .main{height:100dvh;min-height:0;grid-template-rows:minmax(0,1fr) auto}
+/* full screen keeps the time bar (owner, 2026-12-17: "add the bar to move between the hours and the days, also in full screen") */
 body.fs #tlab{top:calc(10px + env(safe-area-inset-top))}
 canvas#flow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .fl{position:absolute;display:flex;gap:4px}

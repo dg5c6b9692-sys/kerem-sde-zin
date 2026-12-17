@@ -32,6 +32,14 @@ header b{color:var(--ink)}
 button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .mapw{position:relative;overflow:hidden;background:#06101c;touch-action:none}
 canvas#map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+/* full-screen button (owner, 2026-12-17): top right; full screen = only the map, the date/value box, legend and the play/step/zoom buttons */
+#fsBtn{position:fixed;z-index:50;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(14,31,53,.92);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+#fsBtn svg{width:20px;height:20px}
+header{padding-right:calc(64px + env(safe-area-inset-right))}
+body.fs header,body.fs .bar,body.fs aside,body.fs .tl,body.fs #lay,body.fs #pmini{display:none!important}
+body.fs .app{grid-template-columns:1fr;height:100dvh;min-height:0}body.fs .main{height:100dvh;min-height:0;grid-template-rows:minmax(0,1fr)}
+body.fs #tlab{top:calc(10px + env(safe-area-inset-top))}
+canvas#flow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .fl{position:absolute;display:flex;gap:4px}
 .mbtn{min-width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(8,18,32,.82);color:var(--ink);font:500 18px Inter,sans-serif;cursor:pointer;backdrop-filter:blur(6px)}
 .lay{top:10px;right:10px;background:rgba(8,18,32,.82);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:3px;backdrop-filter:blur(6px)}
@@ -114,6 +122,7 @@ a{color:var(--sky)}
 @media(max-width:600px){.lg{display:none}.sh{display:inline}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
+<button id="fsBtn" aria-label="Full screen" aria-pressed="false" title="Full screen"></button>
 <header><a id="back" href="../" hidden>‹ Kerem Sde Zin</a><h1 id="ttl"><span class="lg">Israel forecast - models</span><span class="sh">Israel forecast - models</span></h1>
 <p id="hsub">Loading the forecast…</p></header>
 <div class="app">
@@ -123,7 +132,7 @@ a{color:var(--sky)}
   <div class="seg src" id="segS" role="group" aria-label="Forecast source"></div>
  </div>
  <div class="mapw" id="mapw">
-  <canvas id="map"></canvas>
+  <canvas id="map"></canvas><canvas id="flow"></canvas>
   <div class="fl lay" id="lay" role="group" aria-label="Map layer"><button data-l="sat" aria-pressed="true">Satellite</button><button data-l="osm" aria-pressed="false">Map</button></div>
   <div class="fl pb" id="pbtns"><button class="step th" id="th" aria-pressed="false" aria-label="3-hour steps for COSMO-IL and ICON-IL" hidden>3 h</button><button id="play" aria-label="Play">▶</button><button class="step" id="tprev" aria-label="Earlier">‹</button><button class="step" id="tnext" aria-label="Later">›</button></div>
   <div class="fl zm"><button class="mbtn" id="zin" aria-label="Zoom in">+</button><button class="mbtn" id="zout" aria-label="Zoom out">−</button><button class="mbtn" id="zfit" aria-label="Whole country" style="font-size:15px">⤢</button></div>
@@ -170,11 +179,11 @@ const SITE=/github\.io$/.test(location.hostname);if(SITE)$("#back").hidden=false
 /* only 3-hour and daily sources (owner, 2026-12-16: "take out the 6 h option including the models that give only 6 h"): rain from the IMS 3-hour model maps, temperature and wind from the IMS AI daily maps */
 /* elements (top tabs; Radar is an extra tab added in segs) and sources: SRC order = button order; ELS = sources per element; SH short names, COL colours, NAME long names */
 const VARS={p:{n:'Rain, 3 h',u:'mm',lo:0,hi:15,sp:8,f:1},t:{n:'Temperature',u:'°C',lo:-4,hi:36,sp:6,f:0},w:{n:'Wind',u:'km/h',lo:0,hi:60,sp:20,f:0}};
-const SRC=[['icn','ICON-IL'],['cos','COSMO-IL'],['ecm','ECMWF-IL'],['ieu','ICON-EU 1 h'],['cmb','COSMO-IL + ICON-IL'],['rad','IMS radar now'],['tx','Daily highest (IMS AI)'],['tn','Daily lowest (IMS AI)'],['wx','Wind forecast (IMS AI, daily strongest)'],['gst','Gust forecast (ECMWF, hourly)']];
-const ELS={p:['icn','cos','ecm','ieu','cmb'],t:['tx','tn'],w:['wx','gst']},AIK={tx:'t',tn:'t',wx:'w'};
-const SH={gst:"Gusts",obs:"Measured",tx:"Highest",tn:"Lowest",wx:"Wind",ims:"IMS",cos:"COSMO-IL",ecm:"ECMWF-IL",icn:"ICON-IL",ieu:"ICON-EU",cmb:"Combined",rad:"Radar",ifs:"IFS",gfs:"GFS",avg:"Average",spr:"Disagree"};
-const COL={gst:'#ffb347',obs:'#ff5ca8',tx:'#ff7a5c',tn:'#5cb8ff',wx:'#c7f26a',ims:'#ff7a1a',cos:'#ffd23f',ecm:'#ff8fd0',icn:'#7be08a',ieu:'#3fd9c9',cmb:'#f2f2f2',rad:'#5ec8ff',ifs:'#4fb3e8',gfs:'#d9a4ff'};
-const NAME={gst:'ECMWF gust forecast (9 km, hourly)',obs:'IMS measured gusts, strongest of the last hour',tx:'IMS AI daily highest',tn:'IMS AI daily lowest',wx:'IMS AI wind forecast, daily strongest',ims:'IMS forecast',cos:'COSMO-IL',ecm:'ECMWF-IL',icn:'ICON-IL',ieu:'ICON-EU (DWD 7 km, 1 h)',cmb:'COSMO-IL + ICON-IL average',rad:'IMS radar',ifs:'ECMWF IFS',gfs:'NOAA GFS'};
+const SRC=[['icn','ICON-IL'],['cos','COSMO-IL'],['ecm','ECMWF-IL'],['ieu','ICON-EU 1 h'],['cmb','COSMO-IL + ICON-IL'],['rad','IMS radar now'],['tx','Daily highest (IMS AI)'],['tn','Daily lowest (IMS AI)'],['wx','Wind forecast (IMS AI, daily strongest)'],['wnd','Wind hourly (ECMWF, moving)'],['gst','Gust forecast (ECMWF, hourly)']];
+const ELS={p:['icn','cos','ecm','ieu','cmb'],t:['tx','tn'],w:['wx','wnd','gst']},AIK={tx:'t',tn:'t',wx:'w'};
+const SH={gst:"Gusts",obs:"Measured",tx:"Highest",tn:"Lowest",wx:"Wind",wnd:"Hourly",ims:"IMS",cos:"COSMO-IL",ecm:"ECMWF-IL",icn:"ICON-IL",ieu:"ICON-EU",cmb:"Combined",rad:"Radar",ifs:"IFS",gfs:"GFS",avg:"Average",spr:"Disagree"};
+const COL={gst:'#ffb347',obs:'#ff5ca8',tx:'#ff7a5c',tn:'#5cb8ff',wx:'#c7f26a',wnd:'#9ad0ff',ims:'#ff7a1a',cos:'#ffd23f',ecm:'#ff8fd0',icn:'#7be08a',ieu:'#3fd9c9',cmb:'#f2f2f2',rad:'#5ec8ff',ifs:'#4fb3e8',gfs:'#d9a4ff'};
+const NAME={gst:'ECMWF gust forecast (9 km, hourly)',obs:'IMS measured gusts, strongest of the last hour',tx:'IMS AI daily highest',tn:'IMS AI daily lowest',wx:'IMS AI wind forecast, daily strongest',wnd:'ECMWF wind, hourly (9 km)',ims:'IMS forecast',cos:'COSMO-IL',ecm:'ECMWF-IL',icn:'ICON-IL',ieu:'ICON-EU (DWD 7 km, 1 h)',cmb:'COSMO-IL + ICON-IL average',rad:'IMS radar',ifs:'ECMWF IFS',gfs:'NOAA GFS'};
 const RAMP={
  t:[[0,'#283b9c'],[.18,'#2f86d6'],[.36,'#3fc1b0'],[.52,'#a9de5b'],[.66,'#f7d63c'],[.82,'#f2892b'],[1,'#c4243c']],
  p:[[0,'#9fd8ff'],[.15,'#4fa7f2'],[.4,'#2457d6'],[.7,'#7a2fc4'],[1,'#d02f9c']],
@@ -217,7 +226,7 @@ function gridVal(arr,lat,lon,gg){const g=gg||G(),fy=(lat-g.lat0)/g.step,fx=(lon-
 const cache=new Map();
 function field(s,k,ti){const key=s+k+ti+(st.h3?'h3':'');if(cache.has(key))return cache.get(key);let f;
  const comb=M=>{const A=['ifs','gfs'].map(m=>M[m][k][ti]);return A[0].map((_,i)=>{const v=A.map(a=>a[i]);if(k==='d'||v.some(x=>x==null))return null;return s==='avg'?(v[0]+v[1])/2:Math.max(...v)-Math.min(...v)})};
- if(s==='ieu')f=ieuField(ti);else if(D.axis==='h1')f={cos:true,C:null,cg:null};else if(s==='gst')f=gstField(k,ti);else if(s==='obs')f={cos:true,C:null,cg:null};else if(AIK[s])f=aiField(s,k,ti);else if(s==='rad')f={cos:true,C:null,cg:null};else if(s==='cmb')f=cmbField(ti);else if(st.h3&&!PIC[s])f={cos:true,C:null,cg:null};else if(s==='avg'||s==='spr')f={grid:comb(D.models),grid2:D.outer?comb(D.outer.models):null};
+ if(s==='ieu')f=ieuField(ti);else if(D.axis==='h1')f={cos:true,C:null,cg:null};else if(s==='wnd')f=wndField(k,ti);else if(s==='gst')f=gstField(k,ti);else if(s==='obs')f={cos:true,C:null,cg:null};else if(AIK[s])f=aiField(s,k,ti);else if(s==='rad')f={cos:true,C:null,cg:null};else if(s==='cmb')f=cmbField(ti);else if(st.h3&&!PIC[s])f={cos:true,C:null,cg:null};else if(s==='avg'||s==='spr')f={grid:comb(D.models),grid2:D.outer?comb(D.outer.models):null};
  else if(PIC[s])f=picField(s,ti);else if(s==='ims')f=imsField(k,ti);else f={grid:D.models[s][k][ti],grid2:D.outer?D.outer.models[s][k][ti]:null};
  cache.set(key,f);return f}
 /* IMS: inverse-distance interpolation of the 175 places onto a 0.05 degree grid; temperature moved to sea level (6.5 C/km) and back to the ground height */
@@ -283,6 +292,11 @@ function ptVal(s,k,ti){const p=st.pt;if(k!=='p'||s==='ims'||s==='rad')return val
 const ieuDec={};function ieuRow(i){if(ieuDec[i])return ieuDec[i];const G=D.iconeu,s=G.v[i],n=G.nx*G.ny,a=new Float32Array(n);if(s){const p=s.split(',');for(let q=0;q<n;q++){const x=p[q];a[q]=x==='x'?NaN:x?+x/10:0}}return ieuDec[i]=a}
 function ieuField(ti){const G=D.iconeu,E={cos:true,C:null,cg:null};if(!G||st.v!=='p')return E;const i=G.t.indexOf(D.times[ti]);if(i<0)return E;
  if(D.axis==='h1')return{grid:ieuRow(i),gg:G};if(D.axis!=='h3'||i<2)return E;const a=ieuRow(i),b=ieuRow(i-1),c=ieuRow(i-2),o=new Float32Array(a.length);for(let q=0;q<a.length;q++)o[q]=a[q]+b[q]+c[q];return{grid:o,gg:G}}
+/* ECMWF hourly wind (D.gust.ws speed km/h, D.gust.wd direction it blows FROM): speed smooth, direction from the nearest point (no averaging across 0/360) */
+function wndField(k,ti){const G=D.gust,E={cos:true,C:null,cg:null};if(!G||!G.ws||D.axis!=='hr')return E;const i=G.t.indexOf(D.times[ti]);if(i<0)return E;return k==='w'?{grid:G.ws[i],gg:G}:k==='d'?{cos:true,C:G,cg:G.wd[i]}:E}
+/* Windy-style colours for wind speed in km/h (smooth) */
+const WINDY=[[0,'#6271b7'],[7,'#3961a9'],[14,'#4a94a9'],[22,'#4d8d7b'],[29,'#53a553'],[36,'#359f35'],[43,'#a79d51'],[50,'#9f7f3a'],[58,'#a16c5c'],[72,'#813a4e'],[90,'#af5088'],[108,'#754a93'],[130,'#6d61a3']];
+function windC(v){const S=WINDY;if(v<=S[0][0])return hx(S[0][1]);for(let i=1;i<S.length;i++)if(v<=S[i][0]){const t=(v-S[i-1][0])/(S[i][0]-S[i-1][0]),a=hx(S[i-1][1]),b=hx(S[i][1]);return a.map((x,q)=>x+(b[q]-x)*t)}return hx(S[S.length-1][1])}
 function gstField(k,ti){const G=D.gust;if(!G||k!=='w'||D.axis!=='hr')return{cos:true,C:null,cg:null};const i=G.t.indexOf(D.times[ti]);return i<0?{cos:true,C:null,cg:null}:{grid:G.v[i],gg:G}}
 let GO=null;
 function obsNear(lat,lon,n){if(!GO)return[];const cl=Math.cos(lat*Math.PI/180);return GO.obs.map(o=>({o,d:Math.hypot((o.lat-lat)*111.2,(o.lon-lon)*111.2*cl)})).sort((a,b)=>a.d-b.d).slice(0,n)}
@@ -328,21 +342,46 @@ function draw(){if(!D||!TL||W<2||H<2)return;cx.setTransform(DPR,0,0,DPR,0,0);cx.
  const B=2,ow=Math.ceil(W/B),oh=Math.ceil(H/B);off.width=ow;off.height=oh;const id=ox.createImageData(ow,oh),px=id.data;
  const k=st.v,s=st.s,f=field(s,k,st.ti),vd=VARS[k],spr=s==='spr',R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi;
  for(let j=0;j<oh;j++){const lat=latOf((j*B+B/2)/view.k+view.y);for(let i=0;i<ow;i++){const lon=lonOf((i*B+B/2)/view.k+view.x);
-  let v=f.cos?cosVal(f,lat,lon):f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon);if(v==null)continue;let a=st.op;
+  let v=f.cos?cosVal(f,lat,lon):f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon);if(v==null)continue;let a=s==='wnd'?Math.max(st.op,.85):st.op;
   if(f.fine)a*=imsAlpha(f,lat,lon);if(a<=0)continue;
-  const c=colOf(k,spr,v,R,lo,hi);if(!c)continue;if(k==='p'&&!spr)a=Math.min(1,a+.2);const o=(j*ow+i)*4;px[o]=c[0];px[o+1]=c[1];px[o+2]=c[2];px[o+3]=a*255}}
+  const c=s==='wnd'?windC(v):colOf(k,spr,v,R,lo,hi);if(!c)continue;if(k==='p'&&!spr)a=Math.min(1,a+.2);const o=(j*ow+i)*4;px[o]=c[0];px[o+1]=c[1];px[o+2]=c[2];px[o+3]=a*255}}
  ox.putImageData(id,0,0);cx.imageSmoothingEnabled=true;cx.drawImage(off,0,0,ow*B,oh*B);
  if(s==='rad'){const im=RAD.img[D.times[st.ti]];if(im){const[a0,b0]=toS(RB[0][0],RB[1][1]),[a1,b1]=toS(RB[1][0],RB[0][1]);cx.globalAlpha=.9;cx.imageSmoothingEnabled=false;cx.drawImage(im,a0,b0,a1-a0,b1-b0);cx.imageSmoothingEnabled=true;cx.globalAlpha=1}}
  if(sat)tiles('ref');
  if(k==='w'&&!spr&&s!=='avg')arrows(s);
- if(s==='obs')obsDots();else labels();marker();blueDots()}
+ if(s==='obs')obsDots();else labels();marker();blueDots();flowSync()}
 /* blue dots (owner, 2026-12-15): Nir Yitzhak and Sde Boker */
 /* blue dots with names; a tap near one jumps to it (SNAP) */
+/* moving wind lines like Windy (owner, 2026-12-17: "an animation with colours and arrows, similar to windy.com"), only for "Wind hourly":
+   particles on a second canvas (#flow) follow the ECMWF wind at the chosen hour and fade into trails; the map moving clears them.
+   Speed on screen is the same at every zoom (30 km/h = about 1.2 px a frame); off with prefers-reduced-motion. */
+const FL={cv:$('#flow'),P:[],U:null,V:null,i:-1,raf:0,w:0,h:0};FL.cx=FL.cv.getContext('2d');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function flowSync(){const on=!RM&&D&&D.gust&&D.gust.ws&&st.v==='w'&&st.s==='wnd'&&D.axis==='hr';const c=FL.cv;
+ if(c.width!==Math.round(W*DPR)||c.height!==Math.round(H*DPR)){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}FL.cx.setTransform(DPR,0,0,DPR,0,0);FL.cx.clearRect(0,0,W,H);
+ if(!on){if(FL.raf)cancelAnimationFrame(FL.raf);FL.raf=0;FL.P=[];return}
+ const G=D.gust,i=G.t.indexOf(D.times[st.ti]);if(i<0){FL.P=[];return}
+ if(FL.i!==i){const ws=G.ws[i],wd=G.wd[i],n=ws.length,U=new Float32Array(n),V=new Float32Array(n);for(let q=0;q<n;q++){const v=ws[q],d=wd[q];if(v==null||d==null){U[q]=NaN;V[q]=NaN;continue}const a=d*Math.PI/180;U[q]=-v*Math.sin(a);V[q]=-v*Math.cos(a)}FL.U=U;FL.V=V;FL.i=i}
+ const N=Math.min(2600,Math.round(W*H/450));FL.P=[];for(let q=0;q<N;q++)FL.P.push(newP());if(!FL.raf)FL.raf=requestAnimationFrame(flowStep)}
+function newP(){return{x:Math.random()*W,y:Math.random()*H,age:Math.floor(Math.random()*90)}}
+function flowStep(){FL.raf=0;if(!FL.P.length)return;const g=FL.cx,G=D.gust;
+ g.globalCompositeOperation='destination-in';g.fillStyle='rgba(0,0,0,.9)';g.fillRect(0,0,W,H);g.globalCompositeOperation='source-over';
+ g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=1.3;g.beginPath();
+ for(const p of FL.P){if(++p.age>90){Object.assign(p,newP(),{age:0});continue}const[la,lo]=fromS(p.x,p.y),u=gridVal(FL.U,la,lo,G),v=gridVal(FL.V,la,lo,G);
+  if(u==null||v==null||u!==u||v!==v){Object.assign(p,newP(),{age:0});continue}const nx=p.x+u*.04,ny=p.y-v*.04;
+  g.moveTo(p.x,p.y);g.lineTo(nx,ny);p.x=nx;p.y=ny;if(nx<0||ny<0||nx>W||ny>H)Object.assign(p,newP(),{age:0})}
+ g.stroke();FL.raf=requestAnimationFrame(flowStep)}
+/* full screen: hide everything but the map and the critical boxes; also asks the browser for real full screen where it allows it (not on iPhone) */
+const FSI={on:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',off:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'};
+function setFS(on){document.body.classList.toggle('fs',on);const b=$('#fsBtn');b.innerHTML=on?FSI.on:FSI.off;b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Leave full screen':'Full screen');b.title=on?'Leave full screen':'Full screen';
+ try{const d=document,el=d.documentElement;if(on&&!d.fullscreenElement&&el.requestFullscreen)el.requestFullscreen().catch(()=>{});if(!on&&d.fullscreenElement&&d.exitFullscreen)d.exitFullscreen().catch(()=>{})}catch(e){}}
+setFS(false);$('#fsBtn').onclick=()=>setFS(!document.body.classList.contains('fs'));
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('fs'))setFS(false)});
 const BLUE=[[31.2372,34.3567,'Nir Yitzhak'],[30.8745,34.7865,'Sde Boker']],SNAP=BLUE;
 function blueDots(){cx.textAlign='left';cx.textBaseline='middle';cx.font='600 12px Inter,sans-serif';BLUE.forEach(([la,lo,n])=>{const[sx,sy]=toS(la,lo);if(sx<-20||sy<-20||sx>W+20||sy>H+20)return;
  cx.lineWidth=2.5;cx.strokeStyle='#fff';cx.fillStyle='#1e6bff';cx.beginPath();cx.arc(sx,sy,5,0,7);cx.fill();cx.stroke();
  cx.lineWidth=3;cx.strokeStyle='rgba(4,12,22,.85)';cx.strokeText(n,sx+10,sy);cx.fillStyle='#bcd6ff';cx.fillText(n,sx+10,sy)})}
-function arrows(s){const step=46;cx.strokeStyle='rgba(255,255,255,.85)';cx.lineWidth=1.4;
+function arrows(s){const step=s==='wnd'?70:46;cx.strokeStyle='rgba(255,255,255,.85)';cx.lineWidth=1.4;
  for(let sy=step/2;sy<H;sy+=step)for(let sx=step/2;sx<W;sx+=step){const[la,lo]=fromS(sx,sy);const d=valAt(s,'d',st.ti,la,lo),w=valAt(s,'w',st.ti,la,lo);if(d==null||w==null)continue;if(s==='ims'&&imsAlpha(field('ims','w',st.ti),la,lo)<.5)continue;
   const a=(d+180)*Math.PI/180,L=8+Math.min(12,w/3),dx=Math.sin(a)*L,dy=-Math.cos(a)*L;cx.beginPath();cx.moveTo(sx-dx/2,sy-dy/2);cx.lineTo(sx+dx/2,sy+dy/2);
   const hx2=sx+dx/2,hy=sy+dy/2,b=a+Math.PI;cx.moveTo(hx2,hy);cx.lineTo(hx2+Math.sin(b-.5)*5,hy-Math.cos(b-.5)*5);cx.moveTo(hx2,hy);cx.lineTo(hx2+Math.sin(b+.5)*5,hy-Math.cos(b+.5)*5);cx.stroke()}}
@@ -402,14 +441,15 @@ function chart(all){const svg=$('#chart'),w=svg.clientWidth||320,h=230,m={l:30,r
 function niceStep(x){const p=10**Math.floor(Math.log10(x)),f=x/p;return(f<1.5?1:f<3?2:f<7?5:10)*p}
 
 /* ---------- controls ---------- */
-const picOK=k=>k==='ieu'?!!(D&&D.iconeu&&st.v==='p'):k==='gst'?!!(D&&D.gust&&st.v==='w'):k==='obs'?!!(D&&GO&&GO.obs&&GO.obs.length&&st.v==='w'):AIK[k]?!!(D&&D.ai&&AIK[k]===st.v):!!(D&&st.v==='p'&&(k==='rad'?RAD.t.length:k==='cmb'?D.cosmo&&D.iconil:D[PIC[k]]));
+const picOK=k=>k==='ieu'?!!(D&&D.iconeu&&st.v==='p'):k==='gst'?!!(D&&D.gust&&st.v==='w'):k==='wnd'?!!(D&&D.gust&&D.gust.ws&&st.v==='w'):k==='obs'?!!(D&&GO&&GO.obs&&GO.obs.length&&st.v==='w'):AIK[k]?!!(D&&D.ai&&AIK[k]===st.v):!!(D&&st.v==='p'&&(k==='rad'?RAD.t.length:k==='cmb'?D.cosmo&&D.iconil:D[PIC[k]]));
 function srcs(){return SRC.filter(([k])=>ELS[st.v].includes(k)&&picOK(k))}
 /* Radar is a top tab beside Wind (owner, 2026-12-16), not a rain source; shown only when the IMS radar pictures load (website) */
 /* segs() draws the top tabs and the source boxes and keeps st.s valid for the element */
 function segs(){st.h3=st.v==='p';const rdOn=st.s==='rad'&&st.v==='p'&&RAD.t.length;if(st.s==='rad'&&!rdOn)st.s='';if(!rdOn&&!srcs().some(x=>x[0]===st.s)){const L=srcs().map(x=>x[0]);st.s=L.includes('cmb')?'cmb':L[0]||ELS[st.v][0]}$('#segV').innerHTML=Object.entries(VARS).map(([k,v])=>'<button data-v="'+k+'" aria-pressed="'+(st.v===k&&!rdOn)+'">'+(k==='p'&&st.h3?(st.s==='ieu'?'Rain, 1 h':'Rain, 3 h'):v.n)+'</button>').join('')+(RAD.t.length||SITE?'<button data-v="rad" aria-pressed="'+!!rdOn+'">Radar</button>':'');$('#segS').hidden=!!rdOn;
  {const th=$('#th');if(th)th.hidden=true}
  $('#segS').innerHTML=srcs().map(([k,n])=>'<button data-s="'+k+'" aria-pressed="'+(st.s===k)+'"><span class="lg">'+n+'</span><span class="sh">'+SH[k]+'</span></button>').join('')}
-function legend(){if(st.s==='rad'){$('#leg').innerHTML='<span class="sh">Radar (mm/h) · IMS</span><span class="lg">IMS rain radar, rain now (mm per hour)</span><div class="rsteps">'+RADC.map((c,i)=>'<i style="background:'+c+'" title="'+RADL[i]+' mm/h"></i>').join('')+'</div><div class="rlab">'+RADL.map((l,i)=>'<span>'+(i%2?'':l)+'</span>').join('')+'</div>';return}
+function legend(){if(st.s==='wnd'){const L=[0,10,20,30,40,50,60,80,100];$('#leg').innerHTML='<span class="sh">Wind (km/h) · hourly</span><span class="lg">ECMWF wind, hourly (km/h); lines move with the wind</span><div class="rsteps" style="background:linear-gradient(90deg,'+WINDY.filter(x=>x[0]<=100).map(x=>x[1]+' '+(x[0])+'%').join(',')+')"></div><div class="rlab">'+L.map(l=>'<span>'+l+'</span>').join('')+'</div>';return}
+ if(st.s==='rad'){$('#leg').innerHTML='<span class="sh">Radar (mm/h) · IMS</span><span class="lg">IMS rain radar, rain now (mm per hour)</span><div class="rsteps">'+RADC.map((c,i)=>'<i style="background:'+c+'" title="'+RADL[i]+' mm/h"></i>').join('')+'</div><div class="rlab">'+RADL.map((l,i)=>'<span>'+(i%2?'':l)+'</span>').join('')+'</div>';return}
  const k=st.v,vd=VARS[k],spr=st.s==='spr',R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi;
  if(k==='p'&&!spr){const n=17;
   $('#leg').innerHTML='<span class="sh">Rain, '+RH()+' h (mm) · '+esc(SH[st.s])+'</span><span class="lg">'+esc(SRC.find(s=>s[0]===st.s)[1])+', rain in '+RH()+(RH()>1?' hours':' hour')+' (mm)</span><div class="rsteps">'+RAIN_C.slice(0,n).map((c,i)=>'<i style="background:rgb('+c.join(',')+')" title="'+RAIN_L[i]+' mm"></i>').join('')+'</div><div class="rlab">'+RAIN_L.slice(0,n).map((l,i)=>'<span>'+(i%2?'':l)+'</span>').join('')+'</div>';return}
@@ -452,7 +492,7 @@ $('#tprev').onclick=()=>{if(D)setT(st.ti-1)};$('#tnext').onclick=()=>{if(D)setT(
 $('#lay').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.lay=b.dataset.l;$('#lay').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));attr();draw();save()};
 function save(){try{localStorage.setItem('fcmap-v1',JSON.stringify({v:st.v,s:st.s,op:st.op,lay:st.lay}))}catch(e){}}
 /* the time axis follows the view: 6-hour steps, 3-hour steps (COSMO-IL, ICON-IL, Combined) or the radar pictures of the last 2 hours */
-function axisFix(){if(!D)return;const want=st.s==='rad'&&RAD.t.length?'rad':st.v==='p'?(st.s==='ieu'?'h1':'h3'):st.s==='gst'?'hr':st.s==='obs'?'obs':'day';if(D.axis===want)return;
+function axisFix(){if(!D)return;const want=st.s==='rad'&&RAD.t.length?'rad':st.v==='p'?(st.s==='ieu'?'h1':'h3'):st.s==='gst'||st.s==='wnd'?'hr':st.s==='obs'?'obs':'day';if(D.axis===want)return;
  const t=D.times[st.ti],was=D.axis;D.times=want==='rad'?RAD.t:want==='h3'?D.T3:want==='h1'?D.T1:want==='hr'?D.TH:want==='obs'?[GO.t]:D.TD;D.axis=want;cache.clear();pvc.clear();let i;
  if(want==='obs'){st.ti=0;return}
  /* a time is the END of its step (rain: the 3 hours before it; gusts: the hour before it), so the step running now is the first time after now */
@@ -473,7 +513,7 @@ function boxHTML(d,u){const hm=String(d.getHours()).padStart(2,'0')+':'+String(d
  const v=st.s==='rad'?null:ptVal(st.s,st.v,st.ti);
  if(v==null)return h+'<div class="msg">'+esc(tlTxt(u))+'</div>';
  const rain=st.v==='p',ar=rain&&st.s!=='ims';
- const lab=st.s==='obs'?'measured gust, last hour':st.s==='gst'?'gust':st.s==='wx'?'strongest wind of the day':AIK[st.s]?SH[st.s].toLowerCase():VARS[st.v].n.toLowerCase();
+ const lab=st.s==='obs'?'measured gust, last hour':st.s==='gst'?'gust':st.s==='wnd'?'wind':st.s==='wx'?'strongest wind of the day':AIK[st.s]?SH[st.s].toLowerCase():VARS[st.v].n.toLowerCase();
  h+='<div class="st"><div class="sv"><span class="n"><b>'+fmt(v,st.v)+'</b><u>'+esc(u.trim())+'</u></span><i>'+(rain?'rain in '+RH()+' h':esc(lab))+(ar?'<br>within '+AREA_KM+' km':'')+'</i></div>';
  if(accOK()){const r=dayAcc(st.s,st.ti);h+='<div class="sv a"><span class="n"><b>'+(r==null?'–':fmt(r.v,'p'))+'</b><u>mm</u></span><i>accumulated 24 h<br>'+esc(DAYS[d.getDay()]+' '+d.getDate()+' · ')+(r==null?'no data':r.a&&r.b?esc(r.a+'–'+r.b):r.a?'from '+esc(r.a):r.b?'to '+esc(r.b):'00–24')+'</i></div>'}
  return h+'</div><div class="ft"><s style="background:'+(COL[st.s]||'#fff')+'"></s>'+esc((SH[st.s]||'')+' · '+st.pt.n)+'</div>'}

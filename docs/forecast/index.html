@@ -26,6 +26,8 @@ header b{color:var(--ink)}
 .seg button[aria-pressed=true]{background:var(--sky);color:#04121f;font-weight:600}
 .seg.src button[aria-pressed=true]{background:#e9f3fb}
 /* the model buttons as separate boxes (owner, 2026-12-16) */
+/* the four top tabs (Rain, Temperature, Wind, Radar) as separate boxes, like the model boxes (owner, 2026-12-17) */
+.seg.var{background:none;border:0;padding:0;gap:6px}.seg.var button{border:1px solid var(--line);background:#0e1f35;border-radius:9px;color:var(--ink)}.seg.var button[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#04121f}
 .seg.src{background:none;border:0;padding:0;gap:6px}.seg.src button{border:1px solid var(--line);background:#0e1f35;border-radius:9px;color:var(--ink);padding:0 12px}.seg.src button[aria-pressed=true]{background:#e9f3fb;border-color:#e9f3fb;color:#04121f}#segS[hidden]{display:none}
 button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .mapw{position:relative;overflow:hidden;background:#06101c;touch-action:none}

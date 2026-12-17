@@ -73,6 +73,7 @@ canvas#flow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none
 .day:first-child .cells{background-position:calc(100% / var(--n,1)) 0}
 .cell{margin:0 1px}
 .cell{position:relative}.bv{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:1px;font:700 10.5px Inter,sans-serif;color:#fff;text-shadow:0 0 3px #000;white-space:nowrap;pointer-events:none}
+.tks{display:flex;margin:3px 1px 0;height:13px}.tks span{flex:1;position:relative}.tks b{position:absolute;left:50%;transform:translateX(-50%);font:600 10.5px Inter,sans-serif;color:#cfe6ff;white-space:nowrap}
 .dt{font:700 11px Inter,sans-serif;color:#8fd0ff;text-align:center;white-space:nowrap;overflow:hidden;min-height:13px}.dt.no{color:var(--mute);font-weight:500;opacity:.6}
 .cell{flex:1;border-radius:3px 3px 0 0;min-height:3px;opacity:.8}.cell.z{min-height:0;height:0!important}
 .cell.on{opacity:1;outline:2px solid #fff;outline-offset:1px}
@@ -491,13 +492,15 @@ function setT(i){st.ti=Math.max(0,Math.min(D.times.length-1,i));const d=tDate(D.
  draw();panel()}
 /* time line: one column a day, one bar every 6 hours; bar height and colour = the chosen forecast at the chosen place */
 /* the time bar under the map: one column a day (date under the bars, day total for rain), one bar a step, a line between days and every step */
+/* radar time bar: clock times under the bars, every half hour (owner, 2026-12-17: "in the radar page add time at the bottom, near the day and date") */
+function radTicks(c){const p2=n=>String(n).padStart(2,'0');return '<div class="tks">'+c.map(i=>{const d=tDate(D.times[i]),m=d.getMinutes();return '<span>'+(m===0||m===30?'<b>'+p2(d.getHours())+':'+p2(m)+'</b>':'')+'</span>'}).join('')+'</div>'}
 function renderTL(){const rd=st.s==='rad',k=st.v,spr=st.s==='spr',vd=VARS[k],R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi,past=D.axis==='day'?new Date(new Date().setHours(0,0,0,0)):new Date(Date.now()-6*3600e3);
  const vals=D.times.map((_,i)=>ptVal(st.s,k,i)),fin=vals.filter(v=>v!=null),vmax=Math.max(...fin),vmin=(k==='p'||spr)?0:Math.min(...fin);
  const groups=[];D.times.forEach((t,i)=>{const d=tDate(t),key=d.toDateString();let g=groups[groups.length-1];if(!g||g.key!==key){g={key:key,d:d,c:[]};groups.push(g)}g.c.push(i)});
  /* many narrow days (the 15 AI days on a phone): the date number only */
  const narrow=($('#days').clientWidth||800)/groups.length<58;
  $('#days').innerHTML=groups.map(g=>{const isR=k==='p'&&!spr&&!rd,tot=g.c.reduce((a,i)=>a+(vals[i]||0),0);let mx=-1;if(isR)g.c.forEach(i=>{if(vals[i]>=.1&&(mx<0||vals[i]>vals[mx]))mx=i});const dl='<span class="dl">'+(narrow?g.d.getDate():DAYS[g.d.getDay()]+' '+g.d.getDate())+'</span>';return '<div class="day"><div class="cells" style="--n:'+g.c.length+'">'+g.c.map(i=>{const v=vals[i],c=rd?[94,200,255]:(v==null?null:colOf(k,spr,v,R,lo,hi))||[60,70,80],rain=k==='p'&&!spr&&!rd,hgt=rd?45:v==null?10:rain?(v<=0?0:Math.max(10,Math.min(100,v/Math.max(vmax,1)*100))):Math.max(12,Math.min(100,(v-vmin)/((vmax-vmin)||1)*100));
-  return '<div class="cell'+(tDate(D.times[i])<past&&!rd?' past':'')+(v==null&&!rd?' nd':'')+(rain&&v!=null&&v<=0?' z':'')+'" data-i="'+i+'" title="'+esc(tFmt(D.times[i])+': '+(rd?'IMS radar':v==null?'no '+SH[st.s]+' data':fmt(v,k)))+'" style="height:'+hgt.toFixed(0)+'%;background:rgb('+c.map(Math.round).join(',')+')">'+(i===mx||(D.axis==='day'&&v!=null)?'<span class="bv">'+fmt(vals[i],k)+'</span>':'')+'</div>'}).join('')+'</div>'+dl+(isR?'<span class="dt'+(tot>=.1?'':' no')+'">'+(tot>=.1?fmt(tot,'p')+' mm':'dry')+'</span>':'')+'</div>'}).join('');
+  return '<div class="cell'+(tDate(D.times[i])<past&&!rd?' past':'')+(v==null&&!rd?' nd':'')+(rain&&v!=null&&v<=0?' z':'')+'" data-i="'+i+'" title="'+esc(tFmt(D.times[i])+': '+(rd?'IMS radar':v==null?'no '+SH[st.s]+' data':fmt(v,k)))+'" style="height:'+hgt.toFixed(0)+'%;background:rgb('+c.map(Math.round).join(',')+')">'+(i===mx||(D.axis==='day'&&v!=null)?'<span class="bv">'+fmt(vals[i],k)+'</span>':'')+'</div>'}).join('')+'</div>'+(rd?radTicks(g.c):'')+dl+(isR?'<span class="dt'+(tot>=.1?'':' no')+'">'+(tot>=.1?fmt(tot,'p')+' mm':'dry')+'</span>':'')+'</div>'}).join('');
  $('#days').setAttribute('aria-valuemin',0);$('#days').setAttribute('aria-valuemax',D.times.length-1)}
 function tlAt(e){let best=null,bd=1e9;$('#days').querySelectorAll('.cell').forEach(c=>{const r=c.getBoundingClientRect(),d=Math.abs(e.clientX-(r.left+r.width/2));if(d<bd){bd=d;best=c}});if(best&&+best.dataset.i!==st.ti)setT(+best.dataset.i)}
 let tlDrag=false;
@@ -522,7 +525,7 @@ $('#segV').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.data
  /* every tab opens on the same centred view (owner, 2026-12-17: "make all maps appear by default in this situation") */
  userView=false;fit();refresh()};
 $('#th').onclick=()=>{if(D)setH3(!st.h3)};
-$('#segS').onclick=e=>{const b=e.target.closest('button');if(b){st.s=b.dataset.s;refresh()}};
+$('#segS').onclick=e=>{const b=e.target.closest('button');if(b){st.s=b.dataset.s;if(!userView)fit();refresh()}};
 /* play steps only through the times the chosen model has (COSMO-IL and ICON-IL end at +90 h, ECMWF-IL at +120 h) */
 function hasT(i){if(st.s==='rad')return true;return ptVal(st.s,st.v,i)!=null}
 function nextT(){const n=D.times.length;for(let s=1;s<=n;s++){const i=(st.ti+s)%n;if(hasT(i))return i}return st.ti+1>=n?0:st.ti+1}
@@ -541,7 +544,11 @@ function tlTxt(u){if(st.s==='rad')return 'IMS rain radar, '+radAgo(D.times[st.ti
 let timer=null;$('#play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('#play').textContent='▶';return}$('#play').textContent='❚❚';timer=setInterval(()=>setT(nextT()),900)};
 /* opening frame (owner, 2026-12-17: "centre the map automatically when opening the weather section"): Israel itself (Eilat to the Golan, coast to the Jordan), centred in the space left of the button column; re-done on every resize until the user moves the map (userView) */
 let userView=false;
-function fit(){const a=[29.45,34.25],b=[33.35,35.95],x0=wx(a[1]),x1=wx(b[1]),y0=wy(b[0]),y1=wy(a[0]),L=8,R=W<700?54:64,T=12,B=12;view.k=Math.min((W-L-R)/(x1-x0),(H-T-B)/(y1-y0));view.x=(x0+x1)/2-(L+(W-R))/2/view.k;view.y=(y0+y1)/2-(T+(H-B))/2/view.k}
+/* temperature and wind (owner, 2026-12-17: "make the temp map fit the screen exactly, not showing anything that is not in the model data"): the map is zoomed so the model's own area covers the whole map (no bare map around it), centred on Israel and kept inside the data area */
+function dataBox(){if(!D||(st.v!=='t'&&st.v!=='w'))return null;const G=st.v==='t'||st.s==='wx'?D.ai:D.gust;if(!G||!G.ny)return null;return[[G.lat0,G.lon0],[G.lat0+(G.ny-1)*G.step,G.lon0+(G.nx-1)*G.step]]}
+function fitCover(B){const x0=wx(B[0][1]),x1=wx(B[1][1]),y0=wy(B[1][0]),y1=wy(B[0][0]);view.k=Math.max(W/(x1-x0),H/(y1-y0));const cx=wx(35.0),cy=wy(31.4);
+ view.x=Math.min(Math.max(cx-W/2/view.k,x0),x1-W/view.k);view.y=Math.min(Math.max(cy-H/2/view.k,y0),y1-H/view.k)}
+function fit(){const DB=dataBox();if(DB)return fitCover(DB);const a=[29.45,34.25],b=[33.35,35.95],x0=wx(a[1]),x1=wx(b[1]),y0=wy(b[0]),y1=wy(a[0]),L=8,R=W<700?54:64,T=12,B=12;view.k=Math.min((W-L-R)/(x1-x0),(H-T-B)/(y1-y0));view.x=(x0+x1)/2-(L+(W-R))/2/view.k;view.y=(y0+y1)/2-(T+(H-B))/2/view.k}
 function zoom(f,sx=W/2,sy=H/2){const nk=Math.max(.025,Math.min(8,view.k*f)),wxp=sx/view.k+view.x,wyp=sy/view.k+view.y;userView=true;view.k=nk;view.x=wxp-sx/nk;view.y=wyp-sy/nk;draw()}
 $('#zin').onclick=()=>zoom(1.5);$('#zout').onclick=()=>zoom(1/1.5);$('#zfit').onclick=()=>{fit();userView=false;draw()};
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.offsetX,e.offsetY)},{passive:false});

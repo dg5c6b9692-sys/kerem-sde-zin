@@ -29,6 +29,8 @@ jobs:
           echo "cosmo grid $(jq -c .cosmo.c docs/data/forecast.json | md5sum | cut -c1-12), ecmwf grid $(jq -c .imsec.c docs/data/forecast.json | md5sum | cut -c1-12)"
           jq -r '"made \(.made), IMS issued \(.issued), COSMO run \(.cosmo.run // "none"), ECMWF run \(.imsec.run // "none"), ICON-IL run \(.iconil.run // "none")"' docs/data/forecast.json
           git config user.name bot && git config user.email bot@noreply.github.com
-          git add docs/data/forecast.json
+          # rain archive (2026-12-17): each new model run's values at the IMS stations, for the rain-model blend (archive/fc)
+          python3 tools/fc_archive.py docs/data/forecast.json tools/ims_stations.json archive/fc || true
+          git add docs/data/forecast.json archive/fc
           git commit -qm "Forecast data" || exit 0
           for i in 1 2 3; do git pull -q --rebase origin main && git push -q && break; sleep 15; done

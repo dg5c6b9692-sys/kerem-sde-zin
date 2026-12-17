@@ -132,6 +132,8 @@ a{color:var(--sky)}
 .leg.vert .vr:first-of-type i{border-radius:3px 3px 0 0}.leg.vert .vr:last-of-type i{border-radius:0 0 3px 3px}
 /* iPhone home-screen app: the page runs under the clock (black-translucent); iOS fades content there toward theme-color, so theme-color = header colour and the header starts lower (owner, 2026-12-17: "check why the upper part on the iPhone app fades away") */
 html,body{background:#0e2a47}
+/* phones: the page scrolls down to the place panel; the title line stays pinned so nothing slides under the iPhone clock, where iOS fades it (seen on the owner's iPhone 2026-12-17) */
+@media(max-width:900px){header{position:sticky;top:0;z-index:40}}
 @media(display-mode:standalone){header{padding-top:calc(12px + env(safe-area-inset-top))!important}#fsBtn{top:calc(10px + env(safe-area-inset-top))!important}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>

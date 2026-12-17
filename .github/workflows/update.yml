@@ -35,5 +35,10 @@ jobs:
               git add docs/data/gusts.json
               git commit -qm "IMS gusts" && git push || true
             fi
+            # IMS measured rain archive (2026-12-17): every 10-minute row of the last hour at ~80 stations, for the rain-model blend (archive/obs)
+            if bash tools/ims_rain_obs.sh archive/obs; then
+              git add archive/obs
+              git commit -qm "IMS rain obs" && git push || true
+            fi
             if [ "$i" -lt 4 ]; then sleep 1800; fi
           done

@@ -121,6 +121,11 @@ a{color:var(--sky)}
 .sh{display:none}
 @media(max-width:1500px){.seg .lg{display:none}.seg .sh{display:inline}}
 @media(max-width:600px){.lg{display:none}.sh{display:inline}}
+/* compact top on phones (owner, 2026-12-17: "squeeze the top part to make more room for the map"): back link + title on one line, no subtitle, lower buttons */
+@media(max-width:600px){header{display:flex;align-items:center;gap:10px;padding:calc(4px + env(safe-area-inset-top)) 60px 4px 12px}
+ #back{min-height:28px;font-size:13px}#back:not([hidden])+h1{border-left:1px solid var(--line);padding-left:10px}h1{font-size:16px;margin:0}header p{display:none}
+ .bar{gap:4px;padding:4px 6px}.seg button,.seg.var button,.seg.src button{min-height:29px}.seg.var button{font-size:12.5px}
+ #fsBtn{width:34px;height:34px;top:calc(3px + env(safe-area-inset-top))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <button id="fsBtn" aria-label="Full screen" aria-pressed="false" title="Full screen"></button>

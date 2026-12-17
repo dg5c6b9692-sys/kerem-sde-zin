@@ -33,4 +33,5 @@ jobs:
           python3 tools/fc_archive.py docs/data/forecast.json tools/ims_stations.json archive/fc || true
           git add docs/data/forecast.json archive/fc
           git commit -qm "Forecast data" || exit 0
-          for i in 1 2 3; do git pull -q --rebase origin main && git push -q && break; sleep 15; done
+          # a push from the Mac at the same moment must not lose this run: on a conflict keep this run's files (-X theirs = the commit being replayed)
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin main && git push -q && break; git rebase --abort 2>/dev/null; sleep 15; done

@@ -33,7 +33,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset
 .mapw{position:relative;overflow:hidden;background:#06101c;touch-action:none}
 canvas#map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 /* full-screen button (owner, 2026-12-17): top right; full screen = only the map, the date/value box, legend and the play/step/zoom buttons */
-#fsBtn{position:fixed;z-index:50;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(14,31,53,.92);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+/* full screen button at the top of the map button column, play at the bottom (owner, 2026-12-17) */
+#fsBtn{position:static;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(14,31,53,.92);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
 #fsBtn svg{width:20px;height:20px}
 header{padding-right:calc(64px + env(safe-area-inset-right))}
 body.fs header,body.fs .bar,body.fs aside,body.fs #lay,body.fs #pmini{display:none!important}
@@ -46,7 +47,7 @@ canvas#flow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none
 .lay{top:10px;right:10px;background:rgba(8,18,32,.82);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:3px;backdrop-filter:blur(6px)}
 .lay button{border:0;background:none;color:var(--mute);font:500 13px Inter,sans-serif;border-radius:7px;padding:0 10px;min-height:34px;cursor:pointer}
 .lay button[aria-pressed=true]{background:#e9f3fb;color:#04121f;font-weight:600}
-.zm{right:10px;bottom:46px;flex-direction:column}
+.zm{right:10px;bottom:46px;flex-direction:column;align-items:center}
 .leg{position:absolute;left:10px;bottom:10px;background:rgba(8,18,32,.82);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 10px 5px;font-size:12px;color:var(--mute);width:min(270px,calc(100% - 70px));backdrop-filter:blur(6px)}
 .leg .bar{height:8px;border-radius:4px;margin:4px 0 2px}
 .leg .rsteps{display:flex;height:9px;margin:4px 0 2px;border-radius:3px;overflow:hidden}.leg .rsteps i{flex:1}
@@ -57,7 +58,7 @@ canvas#flow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none
 /* time line: one column a day, one bar every 6 hours (height = the forecast at the chosen place) */
 .tl{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-items:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 /* 3 h, play and the arrows on the map, a column above the + and - (owner, 2026-12-15) */
-.pb{right:10px;bottom:182px;flex-direction:column;align-items:center;gap:6px}.pb .step,.pb .th{width:40px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(8,18,32,.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:0}.pb #play{width:44px;height:44px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.pb{right:10px;bottom:232px;flex-direction:column;align-items:center;gap:6px}.pb .step,.pb .th{width:40px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(8,18,32,.82);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:0}.pb #play{width:44px;height:44px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .pb .th{width:auto;padding:0 9px;font-weight:700;font-size:13px}.pb .th[aria-pressed="true"]{background:#f0c165;color:#1a1204;border-color:#f0c165}.pb .th[hidden]{display:none}
 #play{width:44px;height:44px;border-radius:50%;border:0;background:var(--acc);color:#1a0a00;font-size:15px;cursor:pointer}
 .step{width:34px;height:44px;border-radius:9px;border:1px solid var(--line);background:#0e1f35;color:var(--ink);font-size:18px;cursor:pointer}
@@ -124,10 +125,10 @@ a{color:var(--sky)}
 @media(max-width:1500px){.seg .lg{display:none}.seg .sh{display:inline}}
 @media(max-width:600px){.lg{display:none}.sh{display:inline}}
 /* compact top on phones (owner, 2026-12-17: "squeeze the top part to make more room for the map"): back link + title on one line, no subtitle, lower buttons */
-@media(max-width:600px){header{display:flex;align-items:center;gap:10px;padding:calc(4px + env(safe-area-inset-top)) 60px 4px 12px}
+@media(max-width:600px){header{display:flex;align-items:center;gap:10px;padding:calc(4px + env(safe-area-inset-top)) 12px 4px 12px}
  #back{min-height:28px;font-size:13px}#back:not([hidden])+h1{border-left:1px solid var(--line);padding-left:10px}h1{font-size:16px;margin:0}header p{display:none}
  .bar{gap:4px;padding:4px 6px}.seg button,.seg.var button,.seg.src button{min-height:29px}.seg.var button{font-size:12.5px}
- #fsBtn{width:34px;height:34px;top:calc(3px + env(safe-area-inset-top))}}
+}
 /* rain scale standing up at the bottom left (owner, 2026-12-17: "make the rain bar standing up, not horizontal, at the bottom left of the map") */
 .leg.vert{width:auto;padding:4px 5px 5px}.leg.vert .vt{color:var(--ink);font-size:9.5px;font-weight:600;line-height:1.15;margin-bottom:3px}
 .leg.vert .vr{display:flex;align-items:center;gap:4px;height:8px;font-size:8.5px;color:var(--ink);line-height:1}.leg.vert .vr i{width:8px;height:8px;flex:none}
@@ -136,10 +137,10 @@ a{color:var(--sky)}
 html,body{background:#0e2a47}
 /* phones: the page scrolls down to the place panel; the title line stays pinned so nothing slides under the iPhone clock, where iOS fades it (seen on the owner's iPhone 2026-12-17) */
 @media(max-width:900px){header{position:sticky;top:0;z-index:40}}
-@media(display-mode:standalone){header{padding-top:calc(12px + env(safe-area-inset-top))!important}#fsBtn{top:calc(10px + env(safe-area-inset-top))!important}}
+@media(display-mode:standalone){header{padding-top:calc(12px + env(safe-area-inset-top))!important}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<button id="fsBtn" aria-label="Full screen" aria-pressed="false" title="Full screen"></button>
+
 <header><a id="back" href="../" hidden>‹ Kerem Sde Zin</a><h1 id="ttl"><span class="lg">Israel forecast - models</span><span class="sh">Israel forecast - models</span></h1>
 <p id="hsub">Loading the forecast…</p></header>
 <div class="app">
@@ -151,8 +152,8 @@ html,body{background:#0e2a47}
  <div class="mapw" id="mapw">
   <canvas id="map"></canvas><canvas id="flow"></canvas>
   <div class="fl lay" id="lay" role="group" aria-label="Map layer"><button data-l="sat" aria-pressed="true">Satellite</button><button data-l="osm" aria-pressed="false">Map</button></div>
-  <div class="fl pb" id="pbtns"><button class="step th" id="th" aria-pressed="false" aria-label="3-hour steps for COSMO-IL and ICON-IL" hidden>3 h</button><button id="play" aria-label="Play">▶</button><button class="step" id="tprev" aria-label="Earlier">‹</button><button class="step" id="tnext" aria-label="Later">›</button></div>
-  <div class="fl zm"><button class="mbtn" id="zin" aria-label="Zoom in">+</button><button class="mbtn" id="zout" aria-label="Zoom out">−</button><button class="mbtn" id="zfit" aria-label="Whole country" style="font-size:15px">⤢</button></div>
+  <div class="fl pb" id="pbtns"><button class="step th" id="th" aria-pressed="false" aria-label="3-hour steps for COSMO-IL and ICON-IL" hidden>3 h</button><button id="fsBtn" aria-label="Full screen" aria-pressed="false" title="Full screen"></button><button class="step" id="tprev" aria-label="Earlier">‹</button><button class="step" id="tnext" aria-label="Later">›</button></div>
+  <div class="fl zm"><button class="mbtn" id="zin" aria-label="Zoom in">+</button><button class="mbtn" id="zout" aria-label="Zoom out">−</button><button class="mbtn" id="zfit" aria-label="Whole country" style="font-size:15px">⤢</button><button id="play" aria-label="Play">▶</button></div>
   <div id="tlab" aria-live="polite"></div>
   <div class="leg" id="leg"></div>
   <div class="attr" id="attr"></div>
@@ -549,7 +550,9 @@ let timer=null;$('#play').onclick=()=>{if(timer){clearInterval(timer);timer=null
 /* opening frame (owner, 2026-12-17: "centre the map automatically when opening the weather section"): Israel itself (Eilat to the Golan, coast to the Jordan), centred in the space left of the button column; re-done on every resize until the user moves the map (userView) */
 let userView=false;
 /* temperature and wind (owner, 2026-12-17: "make the temp map fit the screen exactly, not showing anything that is not in the model data"): the map is zoomed so the model's own area covers the whole map (no bare map around it), centred on Israel and kept inside the data area */
-function dataBox(){if(!D||(st.v!=='t'&&st.v!=='w'))return null;const G=st.v==='t'||st.s==='wx'?D.ai:D.gust;if(!G||!G.ny)return null;return[[G.lat0,G.lon0],[G.lat0+(G.ny-1)*G.step,G.lon0+(G.nx-1)*G.step]]}
+/* every tab (owner, 2026-12-17: "centre all maps by default as you did with the temperature page"): rain = the chosen model's grid, radar = the radar picture's corners */
+function dataBox(){if(!D)return null;if(st.v==='p'&&st.s==='rad')return[[RB[1][0],RB[1][1]],[RB[0][0],RB[0][1]]];
+ const G=st.v==='p'?(st.s==='ieu'?D.iconeu:D[PIC[st.s]]||D.cosmo):st.v==='t'||st.s==='wx'?D.ai:D.gust;if(!G||!G.ny)return null;return[[G.lat0,G.lon0],[G.lat0+(G.ny-1)*G.step,G.lon0+(G.nx-1)*G.step]]}
 function fitCover(B){const x0=wx(B[0][1]),x1=wx(B[1][1]),y0=wy(B[1][0]),y1=wy(B[0][0]);view.k=Math.max(W/(x1-x0),H/(y1-y0));const cx=wx(35.0),cy=wy(31.4);
  view.x=Math.min(Math.max(cx-W/2/view.k,x0),x1-W/view.k);view.y=Math.min(Math.max(cy-H/2/view.k,y0),y1-H/view.k)}
 function fit(){const DB=dataBox();if(DB)return fitCover(DB);const a=[29.45,34.25],b=[33.35,35.95],x0=wx(a[1]),x1=wx(b[1]),y0=wy(b[0]),y1=wy(a[0]),L=8,R=W<700?54:64,T=12,B=12;view.k=Math.min((W-L-R)/(x1-x0),(H-T-B)/(y1-y0));view.x=(x0+x1)/2-(L+(W-R))/2/view.k;view.y=(y0+y1)/2-(T+(H-B))/2/view.k}

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0b1726">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0e2a47">
 <title>Israel forecast - models</title>
 <meta name="claude:search" content="An interactive weather forecast map of Israel that compares the official IMS forecast with three global weather models. Pick temperature, rain, wind or humidity, move through the week with a time slider, and click any place to see all four forecasts on one graph. Dark satellite map with a coloured forecast layer, like a model-comparison weather map.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
@@ -126,6 +126,13 @@ a{color:var(--sky)}
  #back{min-height:28px;font-size:13px}#back:not([hidden])+h1{border-left:1px solid var(--line);padding-left:10px}h1{font-size:16px;margin:0}header p{display:none}
  .bar{gap:4px;padding:4px 6px}.seg button,.seg.var button,.seg.src button{min-height:29px}.seg.var button{font-size:12.5px}
  #fsBtn{width:34px;height:34px;top:calc(3px + env(safe-area-inset-top))}}
+/* rain scale standing up at the bottom left (owner, 2026-12-17: "make the rain bar standing up, not horizontal, at the bottom left of the map") */
+.leg.vert{width:auto;padding:5px 7px 6px}.leg.vert .vt{color:var(--ink);font-size:10.5px;font-weight:600;line-height:1.2;margin-bottom:3px}
+.leg.vert .vr{display:flex;align-items:center;gap:5px;height:10px;font-size:9.5px;color:var(--ink);line-height:1}.leg.vert .vr i{width:12px;height:10px;flex:none}
+.leg.vert .vr:first-of-type i{border-radius:3px 3px 0 0}.leg.vert .vr:last-of-type i{border-radius:0 0 3px 3px}
+/* iPhone home-screen app: the page runs under the clock (black-translucent); iOS fades content there toward theme-color, so theme-color = header colour and the header starts lower (owner, 2026-12-17: "check why the upper part on the iPhone app fades away") */
+html,body{background:#0e2a47}
+@media(display-mode:standalone){header{padding-top:calc(12px + env(safe-area-inset-top))!important}#fsBtn{top:calc(10px + env(safe-area-inset-top))!important}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <button id="fsBtn" aria-label="Full screen" aria-pressed="false" title="Full screen"></button>
@@ -454,10 +461,11 @@ function srcs(){return SRC.filter(([k])=>ELS[st.v].includes(k)&&picOK(k))}
 function segs(){st.h3=st.v==='p';const rdOn=st.s==='rad'&&st.v==='p'&&RAD.t.length;if(st.s==='rad'&&!rdOn)st.s='';if(!rdOn&&!srcs().some(x=>x[0]===st.s)){const L=srcs().map(x=>x[0]);st.s=L.includes('cmb')?'cmb':L[0]||ELS[st.v][0]}$('#segV').innerHTML=Object.entries(VARS).map(([k,v])=>'<button data-v="'+k+'" aria-pressed="'+(st.v===k&&!rdOn)+'">'+(k==='p'&&st.h3?(st.s==='ieu'?'Rain, 1 h':'Rain, 3 h'):v.n)+'</button>').join('')+(RAD.t.length||SITE?'<button data-v="rad" aria-pressed="'+!!rdOn+'">Radar</button>':'');$('#segS').hidden=!!rdOn;
  {const th=$('#th');if(th)th.hidden=true}
  $('#segS').innerHTML=srcs().map(([k,n])=>'<button data-s="'+k+'" aria-pressed="'+(st.s===k)+'"><span class="lg">'+n+'</span><span class="sh">'+SH[k]+'</span></button>').join('')}
-function legend(){if(st.s==='wnd'){const L=[0,10,20,30,40,50,60,80,100];$('#leg').innerHTML='<span class="sh">Wind (km/h) · hourly</span><span class="lg">ECMWF wind, hourly (km/h); lines move with the wind</span><div class="rsteps" style="background:linear-gradient(90deg,'+WINDY.filter(x=>x[0]<=100).map(x=>x[1]+' '+(x[0])+'%').join(',')+')"></div><div class="rlab">'+L.map(l=>'<span>'+l+'</span>').join('')+'</div>';return}
- if(st.s==='rad'){$('#leg').innerHTML='<span class="sh">Radar (mm/h) · IMS</span><span class="lg">IMS rain radar, rain now (mm per hour)</span><div class="rsteps">'+RADC.map((c,i)=>'<i style="background:'+c+'" title="'+RADL[i]+' mm/h"></i>').join('')+'</div><div class="rlab">'+RADL.map((l,i)=>'<span>'+(i%2?'':l)+'</span>').join('')+'</div>';return}
+function vleg(t,cols,labs){$('#leg').classList.add('vert');$('#leg').innerHTML='<div class="vt">'+t+'</div>'+cols.map((c,i)=>'<div class="vr"><i style="background:'+c+'"></i><span>'+labs[i]+'</span></div>').reverse().join('')}
+function legend(){$('#leg').classList.remove('vert');if(st.s==='wnd'){const L=[0,10,20,30,40,50,60,80,100];$('#leg').innerHTML='<span class="sh">Wind (km/h) · hourly</span><span class="lg">ECMWF wind, hourly (km/h); lines move with the wind</span><div class="rsteps" style="background:linear-gradient(90deg,'+WINDY.filter(x=>x[0]<=100).map(x=>x[1]+' '+(x[0])+'%').join(',')+')"></div><div class="rlab">'+L.map(l=>'<span>'+l+'</span>').join('')+'</div>';return}
+ if(st.s==='rad'){vleg('Radar<br>mm/h',RADC,RADL);return;$('#leg').innerHTML='<span class="sh">Radar (mm/h) · IMS</span><span class="lg">IMS rain radar, rain now (mm per hour)</span><div class="rsteps">'+RADC.map((c,i)=>'<i style="background:'+c+'" title="'+RADL[i]+' mm/h"></i>').join('')+'</div><div class="rlab">'+RADL.map((l,i)=>'<span>'+(i%2?'':l)+'</span>').join('')+'</div>';return}
  const k=st.v,vd=VARS[k],spr=st.s==='spr',R=spr?RAMP.s:RAMP[k],lo=spr?0:vd.lo,hi=spr?vd.sp:vd.hi;
- if(k==='p'&&!spr){const n=17;
+ if(k==='p'&&!spr){const n=17;vleg('Rain<br>mm / '+RH()+' h<br><span style="font-weight:400;color:var(--mute)">'+esc(SH[st.s])+'</span>',RAIN_C.slice(0,n).map(c=>'rgb('+c.join(',')+')'),RAIN_L.slice(0,n));return;
   $('#leg').innerHTML='<span class="sh">Rain, '+RH()+' h (mm) · '+esc(SH[st.s])+'</span><span class="lg">'+esc(SRC.find(s=>s[0]===st.s)[1])+', rain in '+RH()+(RH()>1?' hours':' hour')+' (mm)</span><div class="rsteps">'+RAIN_C.slice(0,n).map((c,i)=>'<i style="background:rgb('+c.join(',')+')" title="'+RAIN_L[i]+' mm"></i>').join('')+'</div><div class="rlab">'+RAIN_L.slice(0,n).map((l,i)=>'<span>'+(i%2?'':l)+'</span>').join('')+'</div>';return}
  if(STP[k]){const S=STP[k],a=k==='t'?4:0,c=S.c.slice(a,a+(k==='t'?22:18)),b=S.b.slice(a,a+c.length);
   $('#leg').innerHTML='<span class="sh">'+esc(vd.n)+' ('+esc(vd.u)+') · '+esc(SH[st.s])+'</span><span class="lg">'+esc(NAME[st.s])+' ('+esc(vd.u)+')</span><div class="rsteps">'+c.map((x,i)=>'<i style="background:#'+x+'" title="'+(b[i-1]??'')+'"></i>').join('')+'</div><div class="rlab">'+c.map((x,i)=>'<span>'+(i%2||i===0?'':b[i-1])+'</span>').join('')+'</div>';return}

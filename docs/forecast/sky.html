@@ -57,7 +57,6 @@ input[type=range]{flex:1;accent-color:var(--sun);height:30px}
  <div class="slider"><button class="btn" id="today">Today</button><input type="range" id="rng" min="0" max="30" value="0" aria-label="Days ahead"><button class="btn" id="play" aria-label="Run 30 days forward">▶</button></div>
  <div class="strip" id="strip"></div>
  <div class="events" id="ev"></div>
- <div class="foot">Calculated for the farm (30.873 N, 34.804 E) in Israel time; rise and set = upper edge on a flat horizon, so hills can shift them by a few minutes. Formulas: SunCalc (Meeus), checked against MET Norway.</div>
 </main>
 <script>
 /* ---------- astronomy (SunCalc formulas) ---------- */
@@ -90,7 +89,7 @@ function offH(t){const p={};new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCyc
 function mid(y,m,d){let t=Date.UTC(y,m,d)-2*36e5;return Date.UTC(y,m,d)-offH(t)*36e5}
 function today0(){const p={};new Intl.DateTimeFormat('en-US',{timeZone:TZ,year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()).forEach(x=>p[x.type]=x.value);return[+p.year,p.month-1,+p.day]}
 const HM=t=>t==null?'–':fmtHM.format(new Date(t));
-const DFMT=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'short',day:'numeric',month:'short'}),DLONG=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const DFMT=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'short',day:'numeric',month:'short'}),DLONG=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'long',day:'numeric',month:'short',year:'numeric'});
 
 /* ---------- one day: rise and set by sampling every 5 minutes, then linear interpolation ---------- */
 const STEP=5*6e4;
@@ -177,7 +176,7 @@ function strip(){let h='';for(let k=0;k<=30;k++){const I=dayInfo(k),il=moonIll(I
 /* the next new, first-quarter, full and last-quarter moons within 30 days */
 function events(){const out=[],names=['New moon','First quarter','Full moon','Last quarter'],[y,m,d]=T0,t0=mid(y,m,d);let prev=moonIll(t0).p;
  for(let t=t0+36e5;t<t0+31*DAY;t+=36e5){const p=moonIll(t).p;for(let q=0;q<4;q++){const a=q/4,c=(x)=>((x-a+1.5)%1)-.5;if(c(prev)<0&&c(p)>=0&&Math.abs(c(p))<.1)out.push([t,names[q]])}prev=p}
- $('ev').innerHTML='Next 30 days: '+out.map(([t,n])=>'<b>'+n+'</b> '+DFMT.format(new Date(t))).join(' · ')}
+ $('ev').innerHTML=out.filter(([t,n])=>n==='Full moon'||n==='New moon').map(([t,n])=>'<b>'+n+'</b> '+DFMT.format(new Date(t))).join(' · ')}
 function stop(){if(timer){clearInterval(timer);timer=null;$('play').textContent='▶';$('play').classList.remove('on')}}
 $('prev').onclick=()=>{stop();show(cur-1)};$('next').onclick=()=>{stop();show(cur+1)};$('today').onclick=()=>{stop();show(0)};$('rng').oninput=e=>{stop();show(+e.target.value)};
 $('play').onclick=()=>{if(timer)return stop();if(cur>=30)show(0);$('play').textContent='❚❚';$('play').classList.add('on');timer=setInterval(()=>{if(cur>=30)return stop();show(cur+1)},700)};

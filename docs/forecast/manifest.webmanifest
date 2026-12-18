@@ -1,0 +1,17 @@
+{
+  "name": "Israel Weather",
+  "short_name": "Weather",
+  "description": "Israel forecast from the IMS models (rain, temperature, wind, radar) and the sun and moon over the farm.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1726",
+  "theme_color": "#0e2a47",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

@@ -38,7 +38,7 @@ rm -rf $T
 # IMS rain in 3-hour steps read from the IMS pictures (il_rain_fetch.sh, +3..+90 h): COSMO-IL (.cosmo), ECMWF-IL (.ifsil, IMS IFS
 # precip3hr maps, since 2026-12-16) and ICON-IL (.iconil); IMS AI daily max/min temperature and max wind (.ai, ims_ai_fetch.sh, 15 days).
 # A failed model must not stop the run (set -e): its copy is taken from the previous forecast.json (site copy) when there is one.
-PREV=""; for f in docs/data/forecast.json web/docs/data/forecast.json; do [[ -s $f ]] && { PREV=$f; break }; done
+PREV=""; for f in docs/data/forecast.json web/docs/data/forecast.json "$HOME/Desktop/Kerem  sde zin/web/docs/data/forecast.json"; do [[ -s $f ]] && { PREV=$f; break }; done
 # Wind gusts (2026-12-16): .gust = ECMWF IFS 9 km hourly gust forecast (gust_fc_fetch.sh), .gobs = IMS measured gusts of the last hour (ims_gust_obs.sh; the 30-minute job also writes docs/data/gusts.json).
 # ICON-EU 1-hour rain (2026-12-17): .iconeu from iconeu_fetch.sh (Open-Meteo, at most twice a day: it keeps the previous copy when under 11 h old).
 # time budget (2026-12-18: on a slow IMS night the 6-hourly job ran past its 30-minute limit and was cancelled, losing the whole run):

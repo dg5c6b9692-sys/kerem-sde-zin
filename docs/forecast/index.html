@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0e2a47">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0e2a47"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png"><meta name="apple-mobile-web-app-title" content="Weather">
 <title>Israel forecast - models</title>
 <meta name="claude:search" content="An interactive weather forecast map of Israel that compares the official IMS forecast with three global weather models. Pick temperature, rain, wind or humidity, move through the week with a time slider, and click any place to see all four forecasts on one graph. Dark satellite map with a coloured forecast layer, like a model-comparison weather map.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
@@ -197,7 +197,9 @@ body.band #sky{display:block}body.band header{position:sticky;top:0;overflow:hid
 const $=s=>document.querySelector(s);
 /* on the Kerem Sde Zin website the data lives in data/ (network-first in sw.js) and a back link shows */
 new ResizeObserver(()=>document.documentElement.style.setProperty("--hh",document.querySelector("header").offsetHeight+"px")).observe(document.querySelector("header"));
-const SITE=/github\.io$/.test(location.hostname);if(SITE)$("#back").hidden=false;
+const SITE=/github\.io$/.test(location.hostname);
+/* own app since 2026-12-18 (Israel Weather): the back link shows only when opened from the Kerem Sde Zin page */
+if(SITE&&/\/kerem-sde-zin\/(index\.html)?([?#].*)?$/.test(document.referrer))$("#back").hidden=false;
 /* only 3-hour and daily sources (owner, 2026-12-16: "take out the 6 h option including the models that give only 6 h"): rain from the IMS 3-hour model maps, temperature and wind from the IMS AI daily maps */
 /* elements (top tabs; Radar is an extra tab added in segs) and sources: SRC order = button order; ELS = sources per element; SH short names, COL colours, NAME long names */
 const VARS={p:{n:'Rain, 3 h',u:'mm',lo:0,hi:15,sp:8,f:1},t:{n:'Temperature',u:'°C',lo:-4,hi:36,sp:6,f:0},w:{n:'Wind',u:'km/h',lo:0,hi:60,sp:20,f:0}};

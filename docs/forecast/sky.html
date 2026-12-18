@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0e2a47">
+<title>Sun and moon - Kerem Sde Zin</title>
+<!-- Sun and moon page (owner, 2026-12-18: "build something clean and understandable showing the sun and moon rise and set,
+     with a possibility to run 30 days forward"). Opened from the sun-moon button on the forecast map.
+     Everything is computed here, no data fetch: sun and moon positions with the SunCalc formulas (V. Agafonkin, BSD licence,
+     after Meeus / Astronomy Answers); rise and set = the moment the upper edge crosses the horizon (sun -0.833 deg, moon centre +0.125 deg geocentric),
+     found by sampling every 5 minutes. Checked against MET Norway (api.met.no sunrise 3.0) for the farm. Times in Israel time. -->
+<style>
+:root{color-scheme:dark;--bg:#0b1726;--panel:#10223a;--line:#22395a;--ink:#eef4fb;--mute:#9fb3c8;--sun:#ffc24a;--moon:#cfd8e6;--sky:#4fb3e8}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,-apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#0e2a47;border-bottom:1px solid var(--line)}
+@media(display-mode:standalone){header{padding-top:calc(30px + env(safe-area-inset-top))}}
+header a{color:var(--sky);text-decoration:none;font-weight:600;white-space:nowrap}header h1{margin:0;font-size:18px;font-weight:700}
+main{max-width:720px;margin:0 auto;padding:12px 14px calc(24px + env(safe-area-inset-bottom))}
+.date{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
+.date b{flex:1;text-align:center;font-size:20px}.date small{display:block;color:var(--mute);font-size:12.5px;font-weight:500}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;height:40px;min-width:40px;font:600 16px inherit;cursor:pointer;display:grid;place-items:center;padding:0 10px}
+.btn.on{background:var(--sky);color:#05121f;border-color:var(--sky)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.card h2{margin:0 0 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);display:flex;align-items:center;gap:6px}
+.row{display:flex;justify-content:space-between;align-items:baseline;margin:4px 0}.row span{color:var(--mute);font-size:13.5px}.row b{font-size:22px;font-variant-numeric:tabular-nums}
+.sub{color:var(--mute);font-size:12.5px;margin-top:6px}
+.moonbox{display:flex;align-items:center;gap:12px;margin-top:8px}.moonbox b{font-size:22px}
+.chart{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 6px 4px}
+.chart svg{display:block;width:100%;height:auto}
+.slider{margin:14px 2px 4px;display:flex;align-items:center;gap:10px}
+input[type=range]{flex:1;accent-color:var(--sun);height:30px}
+.strip{display:grid;grid-template-columns:repeat(31,minmax(44px,1fr));gap:4px;overflow-x:auto;padding:6px 2px 8px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.d{scroll-snap-align:center;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:5px 2px;text-align:center;cursor:pointer;font-size:11px;color:var(--mute)}
+.d b{display:block;color:var(--ink);font-size:12.5px}.d.sel{border-color:var(--sun);box-shadow:0 0 0 1px var(--sun) inset}.d svg{display:block;margin:3px auto}
+.events{margin-top:8px;color:var(--mute);font-size:13px}.events b{color:var(--ink)}
+.foot{margin-top:14px;color:var(--mute);font-size:11.5px}
+@media(max-width:380px){.row b{font-size:19px}}
+</style>
+</head>
+<body>
+<header><a id="back" href="index.html">‹ Forecast</a><h1>Sun and moon · Kerem Sde Zin</h1></header>
+<main>
+ <div class="date"><button class="btn" id="prev" aria-label="Day before">‹</button><b id="dt"></b><button class="btn" id="next" aria-label="Next day">›</button></div>
+ <div class="cards">
+  <div class="card"><h2><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4" fill="#ffc24a"/></svg>Sun</h2>
+   <div class="row"><span>Sunrise</span><b id="sr"></b></div><div class="row"><span>Sunset</span><b id="ss"></b></div>
+   <div class="sub" id="sday"></div></div>
+  <div class="card"><h2><svg width="16" height="16" viewBox="0 0 16 16"><path d="M10 2a6 6 0 1 0 4 10A5 5 0 0 1 10 2z" fill="#cfd8e6"/></svg>Moon</h2>
+   <div class="row"><span>Moonrise</span><b id="mr"></b></div><div class="row"><span>Moonset</span><b id="ms"></b></div>
+   <div class="moonbox"><svg id="mdisc" width="44" height="44" viewBox="0 0 44 44"></svg><div><b id="mpct"></b><div class="sub" id="mname" style="margin:0"></div></div></div></div>
+ </div>
+ <div class="chart"><svg id="ch" viewBox="0 0 360 170" role="img" aria-label="Height of the sun and moon over the day"></svg></div>
+ <div class="slider"><button class="btn" id="today">Today</button><input type="range" id="rng" min="0" max="30" value="0" aria-label="Days ahead"><button class="btn" id="play" aria-label="Run 30 days forward">▶</button></div>
+ <div class="strip" id="strip"></div>
+ <div class="events" id="ev"></div>
+ <div class="foot">Calculated for the farm (30.873 N, 34.804 E) in Israel time; rise and set = upper edge on a flat horizon, so hills can shift them by a few minutes. Formulas: SunCalc (Meeus), checked against MET Norway.</div>
+</main>
+<script>
+/* ---------- astronomy (SunCalc formulas) ---------- */
+const LAT=30.8735,LON=34.8036,PI=Math.PI,rad=PI/180,DAY=864e5,J1970=2440588,J2000=2451545,E=rad*23.4397;
+const toDays=d=>d/DAY-.5+J1970-J2000;
+const RA=(l,b)=>Math.atan2(Math.sin(l)*Math.cos(E)-Math.tan(b)*Math.sin(E),Math.cos(l)),DEC=(l,b)=>Math.asin(Math.sin(b)*Math.cos(E)+Math.cos(b)*Math.sin(E)*Math.sin(l));
+const ALT=(H,phi,dec)=>Math.asin(Math.sin(phi)*Math.sin(dec)+Math.cos(phi)*Math.cos(dec)*Math.cos(H)),SID=(d,lw)=>rad*(280.16+360.9856235*d)-lw;
+function sunC(d){const M=rad*(357.5291+.98560028*d),C=rad*(1.9148*Math.sin(M)+.02*Math.sin(2*M)+.0003*Math.sin(3*M)),L=M+C+rad*102.9372+PI;return{dec:DEC(L,0),ra:RA(L,0)}}
+/* moon: mean elements plus the main periodic terms (Meeus, Astronomical Algorithms ch. 47, largest terms), good to about a minute in rise and set */
+function moonC(d){const S=x=>Math.sin(rad*x),C=x=>Math.cos(rad*x),L=218.316+13.176396*d,Mp=134.963+13.064993*d,F=93.272+13.22935*d,D=297.85+12.190749*d,M=357.529+.98560028*d;
+ const l=L+6.289*S(Mp)+1.274*S(2*D-Mp)+.658*S(2*D)+.214*S(2*Mp)-.186*S(M)-.114*S(2*F)+.059*S(2*D-2*Mp)+.057*S(2*D-M-Mp)+.053*S(2*D+Mp)+.046*S(2*D-M)+.041*S(Mp-M)-.035*S(D)-.031*S(Mp+M),
+ b=5.128*S(F)+.281*S(Mp+F)+.278*S(Mp-F)+.173*S(2*D-F)+.055*S(2*D-Mp+F)+.046*S(2*D-Mp-F)+.033*S(2*D+F),
+ dist=385001-20905*C(Mp)-3699*C(2*D-Mp)-2956*C(2*D)-570*C(2*Mp)+246*C(2*Mp-2*D)-205*C(M-2*D)-171*C(Mp+2*D)-152*C(Mp+M-2*D);
+ return{ra:RA(l*rad,b*rad),dec:DEC(l*rad,b*rad),dist}}
+/* height above the horizon in degrees at time t (ms) */
+function sunAlt(t){const d=toDays(t),lw=-LON*rad,c=sunC(d);return ALT(SID(d,lw)-c.ra,LAT*rad,c.dec)/rad}
+function moonAlt(t){const d=toDays(t),lw=-LON*rad,c=moonC(d),phi=LAT*rad,H=SID(d,lw)-c.ra;let h=ALT(H,phi,c.dec);
+ /* geocentric height; the rise and set level +0.125 deg already allows for parallax, refraction and the disc radius (Meeus ch. 15) */
+ return h/rad}
+/* share of the disc lit (0-1) and phase (0 new, .25 first quarter, .5 full, .75 last quarter) */
+function moonIll(t){const d=toDays(t),s=sunC(d),m=moonC(d),sd=149598000,phi=Math.acos(Math.sin(s.dec)*Math.sin(m.dec)+Math.cos(s.dec)*Math.cos(m.dec)*Math.cos(s.ra-m.ra)),
+ inc=Math.atan2(sd*Math.sin(phi),m.dist-sd*Math.cos(phi)),ang=Math.atan2(Math.cos(s.dec)*Math.sin(s.ra-m.ra),Math.sin(s.dec)*Math.cos(m.dec)-Math.cos(s.dec)*Math.sin(m.dec)*Math.cos(s.ra-m.ra));
+ return{f:(1+Math.cos(inc))/2,p:.5+.5*inc*(ang<0?-1:1)/PI}}
+
+/* ---------- Israel time ---------- */
+const TZ='Asia/Jerusalem',fmtHM=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function offH(t){const p={};new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(new Date(t)).forEach(x=>p[x.type]=x.value);
+ return(Date.UTC(+p.year,p.month-1,+p.day,+p.hour%24,+p.minute)-Math.floor(t/6e4)*6e4)/36e5}
+/* local midnight (ms) of Israel calendar day y-m-d */
+function mid(y,m,d){let t=Date.UTC(y,m,d)-2*36e5;return Date.UTC(y,m,d)-offH(t)*36e5}
+function today0(){const p={};new Intl.DateTimeFormat('en-US',{timeZone:TZ,year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()).forEach(x=>p[x.type]=x.value);return[+p.year,p.month-1,+p.day]}
+const HM=t=>t==null?'–':fmtHM.format(new Date(t));
+const DFMT=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'short',day:'numeric',month:'short'}),DLONG=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'long',day:'numeric',month:'long',year:'numeric'});
+
+/* ---------- one day: rise and set by sampling every 5 minutes, then linear interpolation ---------- */
+const STEP=5*6e4;
+function crossings(fn,t0,t1,h0){let up=null,dn=null,prev=fn(t0)-h0,pt=t0;for(let t=t0+STEP;t<=t1;t+=STEP){const v=fn(t)-h0;if(prev<0&&v>=0&&up==null)up=pt+STEP*(-prev/(v-prev));if(prev>=0&&v<0&&dn==null)dn=pt+STEP*(prev/(prev-v));prev=v;pt=t}return{up,dn}}
+const cache=new Map();
+function dayInfo(k){if(cache.has(k))return cache.get(k);const[y,m,d]=T0,t0=mid(y,m,d+k),t1=mid(y,m,d+k+1);
+ const s=crossings(sunAlt,t0,t1,-.833),mo=crossings(moonAlt,t0,t1,.125),il=moonIll((t0+t1)/2),ilNow=moonIll(k===0?Date.now():t0+20*36e5);
+ const r={k,t0,t1,sr:s.up,ss:s.dn,mr:mo.up,ms:mo.dn,len:s.up&&s.dn?(s.dn-s.up)/6e4:null,il,ilShow:ilNow};cache.set(k,r);return r}
+
+/* ---------- drawing ---------- */
+function moonPath(cx,cy,r,f,p){const wax=p<.5,rx=r*Math.abs(1-2*f),s1=wax?1:0,s2=wax?(f>.5?1:0):(f>.5?0:1);
+ if(f<.01)return'';if(f>.99)return`M${cx-r},${cy}a${r},${r} 0 1,0 ${2*r},0a${r},${r} 0 1,0 ${-2*r},0`;
+ return`M${cx},${cy-r}A${r},${r} 0 0,${s1} ${cx},${cy+r}A${rx},${r} 0 0,${s2} ${cx},${cy-r}Z`}
+function moonSVG(f,p,r,cx,cy){return`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#2a3a52"/><path d="${moonPath(cx,cy,r,f,p)}" fill="#e9eef6"/>`}
+function phaseName(f,p){if(f<.03)return'New moon';if(f>.97)return'Full moon';const wax=p<.5;if(Math.abs(f-.5)<.04)return wax?'First quarter':'Last quarter';return(wax?'Waxing ':'Waning ')+(f<.5?'crescent':'gibbous')}
+
+/* the day chart: height of the sun and moon from 00:00 to 24:00, night shaded, rise and set marked */
+function chart(I){const W=360,H=170,L=26,R=8,T=12,B=22,iw=W-L-R,ih=H-T-B,lo=-30,hi=90,X=t=>L+(t-I.t0)/(I.t1-I.t0)*iw,Y=a=>T+(hi-a)/(hi-lo)*ih,y0=Y(0);
+ let o=`<defs><clipPath id="pc"><rect x="${L}" y="${T}" width="${iw}" height="${ih}"/></clipPath></defs>`;
+ /* night, twilight, day shading from the sun's height */
+ for(let t=I.t0;t<I.t1;t+=10*6e4){const a=sunAlt(t+5*6e4),c=a>0?'rgba(79,179,232,.10)':a>-6?'rgba(160,110,200,.13)':'rgba(0,0,0,.28)';o+=`<rect x="${X(t).toFixed(1)}" y="${T}" width="${(iw/144+.4).toFixed(2)}" height="${ih}" fill="${c}"/>`}
+ /* grid: every 3 hours */
+ for(let h=0;h<=24;h+=3){const x=L+h/24*iw;o+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${T+ih}" stroke="#22395a" stroke-width=".6"/><text x="${x}" y="${H-6}" fill="#9fb3c8" font-size="9" text-anchor="middle">${String(h).padStart(2,'0')}</text>`}
+ [30,60,90].forEach(a=>o+=`<text x="${L-4}" y="${Y(a)+3}" fill="#6f86a0" font-size="8" text-anchor="end">${a}°</text>`);
+ o+=`<line x1="${L}" x2="${W-R}" y1="${y0}" y2="${y0}" stroke="#9fb3c8" stroke-width="1"/><text x="${L-4}" y="${y0+3}" fill="#9fb3c8" font-size="8" text-anchor="end">0°</text><text x="${W-R-2}" y="${y0-4}" fill="#9fb3c8" font-size="8.5" text-anchor="end">horizon</text>`;
+ const path=(fn)=>{let d='';for(let t=I.t0;t<=I.t1;t+=10*6e4)d+=(d?'L':'M')+X(t).toFixed(1)+','+Y(fn(t)).toFixed(1);return d};
+ o+=`<path d="${path(moonAlt)}" clip-path="url(#pc)" fill="none" stroke="#cfd8e6" stroke-width="2" stroke-dasharray="5 3" opacity=".9"/>`;
+ o+=`<path d="${path(sunAlt)}" clip-path="url(#pc)" fill="none" stroke="#ffc24a" stroke-width="2.6"/>`;
+ const mark=(t,col,lab,up)=>{if(t==null)return;const x=X(t);o+=`<circle cx="${x}" cy="${y0}" r="3.6" fill="${col}" stroke="#0b1726" stroke-width="1.5"/><text x="${Math.max(L+12,Math.min(W-R-12,x))}" y="${up?y0-8:y0+13}" fill="${col}" font-size="9.5" font-weight="700" text-anchor="middle">${lab} ${HM(t)}</text>`};
+ mark(I.sr,'#ffc24a','↑',true);mark(I.ss,'#ffc24a','↓',true);mark(I.mr,'#cfd8e6','↑',false);mark(I.ms,'#cfd8e6','↓',false);
+ /* now: a line, and the sun and moon where they are */
+ const now=Date.now();if(now>=I.t0&&now<I.t1){const x=X(now);o+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${T+ih}" stroke="#ff7a1a" stroke-width="1.2"/><text x="${x}" y="${T-2}" fill="#ff7a1a" font-size="9" text-anchor="middle">now</text>`;
+  o+=`<g clip-path="url(#pc)"><circle cx="${x}" cy="${Y(moonAlt(now))}" r="5" fill="#cfd8e6"/><circle cx="${x}" cy="${Y(sunAlt(now))}" r="6" fill="#ffc24a"/></g>`}
+ o+=`<text x="${L+4}" y="${T+10}" fill="#ffc24a" font-size="9.5" font-weight="700">— sun</text><text x="${L+44}" y="${T+10}" fill="#cfd8e6" font-size="9.5" font-weight="700">- - moon</text>`;
+ document.getElementById('ch').innerHTML=o}
+
+/* ---------- page ---------- */
+const $=s=>document.getElementById(s);let T0=today0(),cur=0,timer=null;
+function show(k){cur=Math.max(0,Math.min(30,k));const I=dayInfo(cur),P=cur?dayInfo(cur-1):(()=>{const[y,m,d]=T0,t0=mid(y,m,d-1),t1=mid(y,m,d),s=crossings(sunAlt,t0,t1,-.833);return{len:s.up&&s.dn?(s.dn-s.up)/6e4:null}})();
+ $('dt').innerHTML=DLONG.format(new Date(I.t0+12*36e5))+'<small>'+(cur===0?'today':cur===1?'tomorrow':'in '+cur+' days')+'</small>';
+ $('sr').textContent=HM(I.sr);$('ss').textContent=HM(I.ss);
+ const dl=I.len,ch=dl!=null&&P.len!=null?Math.round(dl-P.len):null;
+ $('sday').textContent=dl==null?'':'Daylight '+Math.floor(dl/60)+' h '+String(Math.round(dl%60)).padStart(2,'0')+' min'+(ch==null?'':ch===0?' · same as the day before':' · '+(ch>0?'+':'−')+Math.abs(ch)+' min vs the day before');
+ $('mr').textContent=I.mr==null?'none':HM(I.mr);$('ms').textContent=I.ms==null?'none':HM(I.ms);
+ const il=I.ilShow;$('mdisc').innerHTML=moonSVG(il.f,il.p,19,22,22);$('mpct').textContent=Math.round(il.f*100)+'% lit';$('mname').textContent=phaseName(il.f,il.p)+(cur===0?' · now':' · 20:00');
+ chart(I);$('rng').value=cur;
+ document.querySelectorAll('.d').forEach((e,i)=>e.classList.toggle('sel',i===cur));const sel=document.querySelector('.d.sel');if(sel)sel.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})}
+function strip(){let h='';for(let k=0;k<=30;k++){const I=dayInfo(k),il=moonIll(I.t0+20*36e5),dd=new Date(I.t0+12*36e5);
+  h+=`<div class="d" data-k="${k}"><b>${DFMT.format(dd).split(' ').slice(0,2).join(' ')}</b><svg width="22" height="22" viewBox="0 0 22 22">${moonSVG(il.f,il.p,9,11,11)}</svg>${HM(I.ss)}</div>`}
+ $('strip').innerHTML=h;$('strip').onclick=e=>{const d=e.target.closest('.d');if(d){stop();show(+d.dataset.k)}}}
+/* the next new, first-quarter, full and last-quarter moons within 30 days */
+function events(){const out=[],names=['New moon','First quarter','Full moon','Last quarter'],[y,m,d]=T0,t0=mid(y,m,d);let prev=moonIll(t0).p;
+ for(let t=t0+36e5;t<t0+31*DAY;t+=36e5){const p=moonIll(t).p;for(let q=0;q<4;q++){const a=q/4,c=(x)=>((x-a+1.5)%1)-.5;if(c(prev)<0&&c(p)>=0&&Math.abs(c(p))<.1)out.push([t,names[q]])}prev=p}
+ $('ev').innerHTML='Next 30 days: '+out.map(([t,n])=>'<b>'+n+'</b> '+DFMT.format(new Date(t))).join(' · ')}
+function stop(){if(timer){clearInterval(timer);timer=null;$('play').textContent='▶';$('play').classList.remove('on')}}
+$('prev').onclick=()=>{stop();show(cur-1)};$('next').onclick=()=>{stop();show(cur+1)};$('today').onclick=()=>{stop();show(0)};$('rng').oninput=e=>{stop();show(+e.target.value)};
+$('play').onclick=()=>{if(timer)return stop();if(cur>=30)show(0);$('play').textContent='❚❚';$('play').classList.add('on');timer=setInterval(()=>{if(cur>=30)return stop();show(cur+1)},700)};
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click()});
+strip();events();show(0);setInterval(()=>{const t=today0();if(t.join()!==T0.join()){T0=t;cache.clear();strip();events()}if(cur===0)show(0)},60e3);
+</script>
+</body>
+</html>

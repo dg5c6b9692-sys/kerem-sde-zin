@@ -622,7 +622,7 @@ function loadLayer(t,p){const e=p==='img'?'jpg':'png';for(let x=t.x0;x<=t.x1;x++
  if(t.wide){const w=t.wide;for(let x=w.x0;x<=w.x1;x++)for(let y=w.y0;y<=w.y1;y++)ld(p+'6_'+x+'_'+y,'tiles/'+p+'6_'+x+'_'+y+'.'+e)}}
 /* fade the map in when its first layer has arrived (or after 1.5 s at most) */
 let shown=false;cv.style.opacity=0;cv.style.transition='opacity .35s ease-out';function showMap(){if(shown)return;shown=true;cv.style.opacity=1}setTimeout(showMap,1500);
-function mapReady(){if(shown||!TL)return;const p=st.lay==='osm'?'cyc':'img';for(const k in imgs)if(k.startsWith(p)&&!imgs[k].complete)return;requestAnimationFrame(()=>requestAnimationFrame(showMap))}
+function mapReady(){if(shown||!TL)return;const p=st.lay==='osm'?'cyc':'img';for(const k in imgs)if(k.startsWith(p)&&!imgs[k].complete)return;setTimeout(showMap,50)}
 const tlP=fetch('tiles/tiles.json').then(r=>r.json()).then(t=>{TL=t;const cur=st.lay==='osm'?'cyc':'img';loadLayer(t,cur);setTimeout(()=>loadLayer(t,cur==='img'?'cyc':'img'),3000);draw();return t});
 Promise.all([tlP,fetch(SITE?'../data/forecast.json':'data.json').then(r=>r.json())]).then(([t,d])=>{D=d;prepPic();fit();setTimeout(startRadar,4000);
  /* open on the step running now (its time is the end of the step) */

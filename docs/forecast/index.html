@@ -631,7 +631,7 @@ Promise.all([fetch('tiles/tiles.json').then(r=>r.json()),fetch(SITE?'../data/for
 (function(){
  const want=matchMedia('(display-mode: standalone)').matches||navigator.standalone||/[?&]band/.test(location.search);if(!want)return;
  document.body.classList.add('band');const hd=document.querySelector('header'),c=document.createElement('canvas');c.id='sky';hd.prepend(c);const g=c.getContext('2d');
- const LAT=30.8745,LON=34.7865;let W=0,H=0,dpr=1,wx={rain:0,ws:0,wd:270,at:0},stars=[],specks=[],drops=[];
+ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,LAT=30.8745,LON=34.7865;let W=0,H=0,dpr=1,wx={rain:0,ws:0,wd:270,at:0},stars=[],specks=[],drops=[];
  function size(){const r=c.getBoundingClientRect();dpr=Math.min(3,devicePixelRatio||1);W=r.width;H=r.height;c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);
   stars=Array.from({length:Math.round(W/9)},()=>({x:Math.random()*W,y:Math.random()*H*.8,p:Math.random()*6.3,s:.5+Math.random()}));
   specks=Array.from({length:Math.round(W/12)},()=>({x:Math.random()*W,y:Math.random()*H,r:.6+Math.random()*1.4}));

@@ -21,10 +21,10 @@ for g in $T/g_*; do
   la=$(cut -d' ' -f1 $g | paste -sd, -); lo=$(cut -d' ' -f2 $g | paste -sd, -); ok=0
   for try in 1 2 3; do
     curl -sf -m 120 -o $T/om_$(printf %03d $k).json "https://api.open-meteo.com/v1/forecast?latitude=$la&longitude=$lo&hourly=precipitation&models=icon_eu&forecast_days=5&timezone=Asia%2FJerusalem" && { ok=1; break }
-    sleep 20
+    sleep 65
   done
   (( ok )) || { echo "iconeu: Open-Meteo request $k failed"; rm -rf $T; exit 1 }
-  k=$((k+1)); sleep 1
+  k=$((k+1)); sleep 11
 done
 NOW=$(date '+%Y-%m-%dT%H:00')
 jq -c -s --arg now "$NOW" --arg made "$(date '+%Y-%m-%d %H:%M')" --argjson me $NOW_S --argjson h $H \

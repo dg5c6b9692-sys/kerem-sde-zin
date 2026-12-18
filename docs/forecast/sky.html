@@ -27,8 +27,10 @@ main{max-width:720px;margin:0 auto;padding:12px 14px calc(24px + env(safe-area-i
 .row{display:flex;justify-content:space-between;align-items:baseline;margin:4px 0}.row span{color:var(--mute);font-size:13.5px}.row b{font-size:22px;font-variant-numeric:tabular-nums}
 .sub{color:var(--mute);font-size:12.5px;margin-top:6px}
 .moonbox{display:flex;align-items:center;gap:12px;margin-top:8px}.moonbox b{font-size:22px}
-.chart{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 6px 4px}
-.chart svg{display:block;width:100%;height:auto}
+.scene{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#sc{display:block;width:100%;height:clamp(230px,58vw,340px)}
+.sctl{display:flex;align-items:center;gap:10px;padding:8px 10px}
+.sctl input{flex:1;accent-color:#cfd8e6}
 .slider{margin:14px 2px 4px;display:flex;align-items:center;gap:10px}
 input[type=range]{flex:1;accent-color:var(--sun);height:30px}
 .strip{display:grid;grid-template-columns:repeat(31,minmax(44px,1fr));gap:4px;overflow-x:auto;padding:6px 2px 8px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
@@ -51,7 +53,7 @@ input[type=range]{flex:1;accent-color:var(--sun);height:30px}
    <div class="row"><span>Moonrise</span><b id="mr"></b></div><div class="row"><span>Moonset</span><b id="ms"></b></div>
    <div class="moonbox"><svg id="mdisc" width="44" height="44" viewBox="0 0 44 44"></svg><div><b id="mpct"></b><div class="sub" id="mname" style="margin:0"></div></div></div></div>
  </div>
- <div class="chart"><svg id="ch" viewBox="0 0 360 170" role="img" aria-label="Height of the sun and moon over the day"></svg></div>
+ <div class="scene"><canvas id="sc" aria-label="The sky over the farm through the day: the moon and sun moving along their real paths"></canvas><div class="sctl"><button class="btn" id="scp" aria-label="Pause the sky">❚❚</button><input type="range" id="tsc" min="0" max="1440" step="5" value="0" aria-label="Time of day"></div></div>
  <div class="slider"><button class="btn" id="today">Today</button><input type="range" id="rng" min="0" max="30" value="0" aria-label="Days ahead"><button class="btn" id="play" aria-label="Run 30 days forward">▶</button></div>
  <div class="strip" id="strip"></div>
  <div class="events" id="ev"></div>
@@ -105,25 +107,58 @@ function moonPath(cx,cy,r,f,p){const wax=p<.5,rx=r*Math.abs(1-2*f),s1=wax?1:0,s2
 function moonSVG(f,p,r,cx,cy){return`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#2a3a52"/><path d="${moonPath(cx,cy,r,f,p)}" fill="#e9eef6"/>`}
 function phaseName(f,p){if(f<.03)return'New moon';if(f>.97)return'Full moon';const wax=p<.5;if(Math.abs(f-.5)<.04)return wax?'First quarter':'Last quarter';return(wax?'Waxing ':'Waning ')+(f<.5?'crescent':'gibbous')}
 
-/* the day chart: height of the sun and moon from 00:00 to 24:00, night shaded, rise and set marked */
-function chart(I){const W=360,H=170,L=26,R=8,T=12,B=22,iw=W-L-R,ih=H-T-B,lo=-30,hi=90,X=t=>L+(t-I.t0)/(I.t1-I.t0)*iw,Y=a=>T+(hi-a)/(hi-lo)*ih,y0=Y(0);
- let o=`<defs><clipPath id="pc"><rect x="${L}" y="${T}" width="${iw}" height="${ih}"/></clipPath></defs>`;
- /* night, twilight, day shading from the sun's height */
- for(let t=I.t0;t<I.t1;t+=10*6e4){const a=sunAlt(t+5*6e4),c=a>0?'rgba(79,179,232,.10)':a>-6?'rgba(160,110,200,.13)':'rgba(0,0,0,.28)';o+=`<rect x="${X(t).toFixed(1)}" y="${T}" width="${(iw/144+.4).toFixed(2)}" height="${ih}" fill="${c}"/>`}
- /* grid: every 3 hours */
- for(let h=0;h<=24;h+=3){const x=L+h/24*iw;o+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${T+ih}" stroke="#22395a" stroke-width=".6"/><text x="${x}" y="${H-6}" fill="#9fb3c8" font-size="9" text-anchor="middle">${String(h).padStart(2,'0')}</text>`}
- [30,60,90].forEach(a=>o+=`<text x="${L-4}" y="${Y(a)+3}" fill="#6f86a0" font-size="8" text-anchor="end">${a}°</text>`);
- o+=`<line x1="${L}" x2="${W-R}" y1="${y0}" y2="${y0}" stroke="#9fb3c8" stroke-width="1"/><text x="${L-4}" y="${y0+3}" fill="#9fb3c8" font-size="8" text-anchor="end">0°</text><text x="${W-R-2}" y="${y0-4}" fill="#9fb3c8" font-size="8.5" text-anchor="end">horizon</text>`;
- const path=(fn)=>{let d='';for(let t=I.t0;t<=I.t1;t+=10*6e4)d+=(d?'L':'M')+X(t).toFixed(1)+','+Y(fn(t)).toFixed(1);return d};
- o+=`<path d="${path(moonAlt)}" clip-path="url(#pc)" fill="none" stroke="#cfd8e6" stroke-width="2" stroke-dasharray="5 3" opacity=".9"/>`;
- o+=`<path d="${path(sunAlt)}" clip-path="url(#pc)" fill="none" stroke="#ffc24a" stroke-width="2.6"/>`;
- const mark=(t,col,lab,up)=>{if(t==null)return;const x=X(t);o+=`<circle cx="${x}" cy="${y0}" r="3.6" fill="${col}" stroke="#0b1726" stroke-width="1.5"/><text x="${Math.max(L+12,Math.min(W-R-12,x))}" y="${up?y0-8:y0+13}" fill="${col}" font-size="9.5" font-weight="700" text-anchor="middle">${lab} ${HM(t)}</text>`};
- mark(I.sr,'#ffc24a','↑',true);mark(I.ss,'#ffc24a','↓',true);mark(I.mr,'#cfd8e6','↑',false);mark(I.ms,'#cfd8e6','↓',false);
- /* now: a line, and the sun and moon where they are */
- const now=Date.now();if(now>=I.t0&&now<I.t1){const x=X(now);o+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${T+ih}" stroke="#ff7a1a" stroke-width="1.2"/><text x="${x}" y="${T-2}" fill="#ff7a1a" font-size="9" text-anchor="middle">now</text>`;
-  o+=`<g clip-path="url(#pc)"><circle cx="${x}" cy="${Y(moonAlt(now))}" r="5" fill="#cfd8e6"/><circle cx="${x}" cy="${Y(sunAlt(now))}" r="6" fill="#ffc24a"/></g>`}
- o+=`<text x="${L+4}" y="${T+10}" fill="#ffc24a" font-size="9.5" font-weight="700">— sun</text><text x="${L+44}" y="${T+10}" fill="#cfd8e6" font-size="9.5" font-weight="700">- - moon</text>`;
- document.getElementById('ch').innerHTML=o}
+/* ---------- the sky scene (owner, 2026-12-18: "instead of the graph make a nice animation of the moon rising through time in its real phase") ----------
+   Looking south from the farm: east on the left, west on the right, the horizon at the bottom. The day runs by (one hour every 0.45 s, looping):
+   the sky colour follows the real sun height, stars come out at night, the sun and the moon move along their real paths
+   (azimuth and height), and the moon is drawn with its real lit share, its bright side turned toward the sun as it looks from the farm. */
+function pos(t,moon){const d=toDays(t),lw=-LON*rad,phi=LAT*rad,c=moon?moonC(d):sunC(d),H=SID(d,lw)-c.ra;
+ const alt=ALT(H,phi,c.dec),az=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(phi)-Math.tan(c.dec)*Math.cos(phi));
+ return{alt,az,H,dec:c.dec,q:Math.atan2(Math.sin(H),Math.tan(phi)*Math.cos(c.dec)-Math.sin(c.dec)*Math.cos(H))}}
+/* direction of the moon's bright side on screen: toward the sun along the great circle, as an angle from screen-right (west), counter-clockwise */
+function limb(t){const m=pos(t,true),s=pos(t,false),V=p=>[Math.cos(p.alt)*Math.sin(p.az),Math.cos(p.alt)*Math.cos(p.az),Math.sin(p.alt)],a=V(m),b=V(s),k=a[0]*b[0]+a[1]*b[1]+a[2]*b[2],tv=b.map((x,i)=>x-k*a[i]),
+ eW=[Math.cos(m.az),-Math.sin(m.az),0],eU=[-Math.sin(m.alt)*Math.sin(m.az),-Math.sin(m.alt)*Math.cos(m.az),Math.cos(m.alt)],dot=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2];
+ return Math.atan2(dot(tv,eU),dot(tv,eW))}
+const SC={I:null,t:0,run:true,last:0,stars:[],hills:[]};
+(function(){for(let i=0;i<140;i++)SC.stars.push([Math.random(),Math.pow(Math.random(),.8),Math.random()*6.3,.4+Math.random()*1.1]);
+ let h=0;for(let i=0;i<=60;i++){h+=(Math.random()-.5)*.08;h*=.9;SC.hills.push(.13+h*.5+.03*Math.sin(i*.37)+.02*Math.sin(i*1.3))}})();
+const SKY=[[-18,'#030814','#0a1730'],[-8,'#141538','#33285a'],[-3,'#33285f','#b25775'],[1,'#56619f','#ef9346'],[6,'#3b7fc8','#f3bf7a'],[20,'#2b75c9','#86c4ee'],[90,'#2566b8','#93ccf0']];
+function skyAt(e){for(let i=1;i<SKY.length;i++)if(e<=SKY[i][0]){const a=SKY[i-1],b=SKY[i],t=Math.max(0,(e-a[0])/(b[0]-a[0])),m=(x,y)=>{const A=[1,3,5].map(k=>parseInt(x.slice(k,k+2),16)),B=[1,3,5].map(k=>parseInt(y.slice(k,k+2),16));return'rgb('+A.map((v,k)=>Math.round(v+(B[k]-v)*t))+')'};return[m(a[1],b[1]),m(a[2],b[2])]}return[SKY[0][1],SKY[0][2]]}
+function sceneDay(I){SC.I=I;const now=Date.now();SC.t=now>=I.t0&&now<I.t1?now:(I.mr!=null?I.mr-45*6e4:I.t0+18*36e5);if(SC.t<I.t0)SC.t=I.t0;drawScene()}
+function drawScene(){const cv=$('sc'),g=cv.getContext('2d'),r=cv.getBoundingClientRect(),dpr=Math.min(3,devicePixelRatio||1),W=r.width,H=r.height;if(!W)return;
+ if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}g.setTransform(dpr,0,0,dpr,0,0);
+ const t=SC.t,sp=pos(t,false),mp=pos(t,true),se=sp.alt/rad,hz=H*.80,
+  X=az=>W/2+az/(125*rad)*W/2,Y=alt=>hz-(alt/rad)/90*(hz-34);
+ /* sky */
+ const[top,bot]=skyAt(se),gr=g.createLinearGradient(0,0,0,hz);gr.addColorStop(0,top);gr.addColorStop(1,bot);g.fillStyle=gr;g.fillRect(0,0,W,hz+1);
+ /* stars */
+ if(se<-4){const a=Math.min(1,(-4-se)/8);SC.stars.forEach(s=>{g.globalAlpha=a*(.45+.55*Math.abs(Math.sin(s[2]+t/9e5)));g.fillStyle='#fff';g.fillRect(s[0]*W,s[1]*hz*.95,s[3],s[3])});g.globalAlpha=1}
+ /* the moon's track for this day, faint */
+ g.setLineDash([2,5]);g.strokeStyle='rgba(220,230,245,.28)';g.lineWidth=1.2;g.beginPath();let on=false;
+ for(let u=SC.I.t0;u<=SC.I.t1;u+=15*6e4){const p=pos(u,true);if(p.alt<-.02){on=false;continue}const x=X(p.az),y=Y(p.alt);if(!on){g.moveTo(x,y);on=true}else g.lineTo(x,y)}g.stroke();g.setLineDash([]);
+ /* sun */
+ if(se>-3){const x=X(sp.az),y=Y(sp.alt),rg=g.createRadialGradient(x,y,0,x,y,70);rg.addColorStop(0,'rgba(255,225,150,.75)');rg.addColorStop(1,'rgba(255,200,120,0)');g.fillStyle=rg;g.fillRect(x-70,y-70,140,140);g.fillStyle='#ffe08a';g.beginPath();g.arc(x,y,11,0,7);g.fill()}
+ /* moon */
+ if(mp.alt>-1.5*rad){const x=X(mp.az),y=Y(mp.alt),R=Math.max(16,Math.min(26,W*.055)),il=moonIll(t),night=se<-6?1:se<6?(6-se)/12:0;
+  const rg=g.createRadialGradient(x,y,R*.6,x,y,R*(2.4+il.f*2));rg.addColorStop(0,`rgba(230,236,250,${(.10+.32*il.f)*(.35+.65*night)})`);rg.addColorStop(1,'rgba(230,236,250,0)');g.fillStyle=rg;g.beginPath();g.arc(x,y,R*(2.4+il.f*2),0,7);g.fill();
+  g.save();g.translate(x,y);g.rotate(-limb(t));
+  g.fillStyle=`rgba(70,82,104,${.55+.3*night})`;g.beginPath();g.arc(0,0,R,0,7);g.fill();
+  g.fillStyle='#f3f6fb';g.fill(new Path2D(moonPath(0,0,R,il.f,.25)));
+  /* a few soft maria on the lit side */
+  g.save();g.clip(new Path2D(moonPath(0,0,R,il.f,.25)));g.fillStyle='rgba(150,160,180,.28)';[[-.25,-.3,.28],[.2,-.15,.22],[.05,.3,.2],[-.35,.25,.14]].forEach(m=>{g.beginPath();g.arc(m[0]*R,m[1]*R,m[2]*R,0,7);g.fill()});g.restore();
+  g.restore()}
+ /* ground: desert hills with a few vine rows */
+ const gg=g.createLinearGradient(0,hz-H*.1,0,H);gg.addColorStop(0,se>0?'#6b5236':'#1a1410');gg.addColorStop(1,se>0?'#3c2c1c':'#0a0806');g.fillStyle=gg;g.beginPath();g.moveTo(0,H);
+ SC.hills.forEach((v,i)=>g.lineTo(i/(SC.hills.length-1)*W,hz-v*H*.18+H*.02));g.lineTo(W,H);g.fill();
+ g.strokeStyle=se>0?'rgba(70,110,50,.8)':'rgba(30,45,25,.9)';g.lineWidth=2;for(let i=0;i<7;i++){const y=hz+8+i*((H-hz-8)/7);g.beginPath();g.moveTo(W*.12-i*6,y);g.lineTo(W*.88+i*6,y);g.stroke()}
+ /* compass */
+ g.fillStyle='rgba(255,255,255,.75)';g.font='600 10px Inter,system-ui,sans-serif';g.textAlign='center';[['E',-90],['SE',-45],['S',0],['SW',45],['W',90]].forEach(([n,a])=>g.fillText(n,X(a*rad),H-6));
+ /* the time and what is up */
+ g.textAlign='left';g.font='800 22px Inter,system-ui,sans-serif';g.fillStyle='#fff';g.fillText(HM(t),12,30);
+ g.font='600 11.5px Inter,system-ui,sans-serif';g.fillStyle='rgba(255,255,255,.85)';const ma=mp.alt/rad;
+ g.fillText(ma>0?'Moon '+Math.round(ma)+'° up · '+Math.round(moonIll(t).f*100)+'% lit':'Moon below the horizon',12,47);
+ $('tsc').value=Math.round((t-SC.I.t0)/6e4)}
+function sceneLoop(ts){const dt=SC.last?Math.min(.1,(ts-SC.last)/1000):0;SC.last=ts;
+ if(SC.run&&SC.I&&!document.hidden){SC.t+=dt/.45*36e5;if(SC.t>=SC.I.t1)SC.t=SC.I.t0;drawScene()}requestAnimationFrame(sceneLoop)}
 
 /* ---------- page ---------- */
 const $=s=>document.getElementById(s);let T0=today0(),cur=0,timer=null;
@@ -134,7 +169,7 @@ function show(k){cur=Math.max(0,Math.min(30,k));const I=dayInfo(cur),P=cur?dayIn
  $('sday').textContent=dl==null?'':'Daylight '+Math.floor(dl/60)+' h '+String(Math.round(dl%60)).padStart(2,'0')+' min'+(ch==null?'':ch===0?' · same as the day before':' · '+(ch>0?'+':'−')+Math.abs(ch)+' min vs the day before');
  $('mr').textContent=I.mr==null?'none':HM(I.mr);$('ms').textContent=I.ms==null?'none':HM(I.ms);
  const il=I.ilShow;$('mdisc').innerHTML=moonSVG(il.f,il.p,19,22,22);$('mpct').textContent=Math.round(il.f*100)+'% lit';$('mname').textContent=phaseName(il.f,il.p)+(cur===0?' · now':' · 20:00');
- chart(I);$('rng').value=cur;
+ sceneDay(I);$('rng').value=cur;
  document.querySelectorAll('.d').forEach((e,i)=>e.classList.toggle('sel',i===cur));const sel=document.querySelector('.d.sel');if(sel)sel.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})}
 function strip(){let h='';for(let k=0;k<=30;k++){const I=dayInfo(k),il=moonIll(I.t0+20*36e5),dd=new Date(I.t0+12*36e5);
   h+=`<div class="d" data-k="${k}"><b>${DFMT.format(dd).split(' ').slice(0,2).join(' ')}</b><svg width="22" height="22" viewBox="0 0 22 22">${moonSVG(il.f,il.p,9,11,11)}</svg>${HM(I.ss)}</div>`}
@@ -147,6 +182,7 @@ function stop(){if(timer){clearInterval(timer);timer=null;$('play').textContent=
 $('prev').onclick=()=>{stop();show(cur-1)};$('next').onclick=()=>{stop();show(cur+1)};$('today').onclick=()=>{stop();show(0)};$('rng').oninput=e=>{stop();show(+e.target.value)};
 $('play').onclick=()=>{if(timer)return stop();if(cur>=30)show(0);$('play').textContent='❚❚';$('play').classList.add('on');timer=setInterval(()=>{if(cur>=30)return stop();show(cur+1)},700)};
 addEventListener('keydown',e=>{if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click()});
+$('scp').onclick=()=>{SC.run=!SC.run;$('scp').textContent=SC.run?'❚❚':'▶'};$('tsc').oninput=e=>{SC.run=false;$('scp').textContent='▶';SC.t=SC.I.t0+e.target.value*6e4;drawScene()};addEventListener('resize',drawScene);requestAnimationFrame(sceneLoop);
 strip();events();show(0);setInterval(()=>{const t=today0();if(t.join()!==T0.join()){T0=t;cache.clear();strip();events()}if(cur===0)show(0)},60e3);
 </script>
 </body>

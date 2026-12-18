@@ -12,7 +12,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1{font:600 clamp(20px,2.2vw,26px)/1.08 Outfit,Inter,sans-serif;margin:0}
 header{padding:calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 8px calc(16px + env(safe-area-inset-left));background:#0e2a47;border-bottom:1px solid var(--line)}
-#back{display:inline-flex;align-items:center;min-height:32px;color:var(--sky);text-decoration:none;font:600 14px Inter,sans-serif}
+#back[hidden]{display:none!important}#back{display:inline-flex;align-items:center;min-height:32px;color:var(--sky);text-decoration:none;font:600 14px Inter,sans-serif}
 header p{margin:3px 0 0;color:var(--mute);font-size:13px}
 header b{color:var(--ink)}
 .app{display:grid;grid-template-columns:minmax(0,1fr) 360px;height:calc(100dvh - var(--hh,90px));min-height:540px}

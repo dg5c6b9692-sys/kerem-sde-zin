@@ -138,6 +138,9 @@ html,body{background:#0e2a47}
 /* phones: the page scrolls down to the place panel; the title line stays pinned so nothing slides under the iPhone clock, where iOS fades it (seen on the owner's iPhone 2026-12-17) */
 @media(max-width:900px){header{position:sticky;top:0;z-index:40}}
 @media(display-mode:standalone){header{padding-top:calc(30px + env(safe-area-inset-top))!important}}
+/* live sky band under the iPhone clock (owner, 2026-12-18: "make something interesting on that band"): canvas #sky, home-screen app only (or ?band) */
+#sky{display:none;position:absolute;left:0;top:0;width:100%;height:calc(env(safe-area-inset-top) + 30px);pointer-events:none;z-index:0}
+body.band #sky{display:block}body.band header{position:sticky;top:0;overflow:hidden}body.band header>*:not(#sky){position:relative;z-index:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 
@@ -620,5 +623,45 @@ Promise.all([fetch('tiles/tiles.json').then(r=>r.json()),fetch(SITE?'../data/for
  /* every opening starts on Rain in 3-hour steps, COSMO-IL + ICON-IL combined (owner, 2026-12-15); the map layer choice is still remembered */
  st.ti=ti;st.v='p';st.s=picOK('cmb')?'cmb':'cos';GO=D.gobs&&D.gobs.obs?D.gobs:null;setH3();loadGusts()}).catch(e=>{($('#msg')||$('#hsub')).textContent='Could not load the forecast: '+e.message+' '+(e.stack||'').split('\n')[0]});
 }
+/* ---------- live sky band (owner, 2026-12-18) ----------
+   The band under the iPhone clock, which iOS blurs anyway, shows the sky over the farm now:
+   colour from the real sun height at Sde Boker (night with stars, dawn, day, dusk), rain streaks when ICON-EU gives rain
+   in the next 3 hours at the farm, and drifting light specks whose speed is the ECMWF wind there this hour.
+   Home-screen app only (display-mode standalone) or with ?band in the address; still picture with prefers-reduced-motion. */
+(function(){
+ const want=matchMedia('(display-mode: standalone)').matches||navigator.standalone||/[?&]band/.test(location.search);if(!want)return;
+ document.body.classList.add('band');const hd=document.querySelector('header'),c=document.createElement('canvas');c.id='sky';hd.prepend(c);const g=c.getContext('2d');
+ const LAT=30.8745,LON=34.7865;let W=0,H=0,dpr=1,wx={rain:0,ws:0,wd:270,at:0},stars=[],specks=[],drops=[];
+ function size(){const r=c.getBoundingClientRect();dpr=Math.min(3,devicePixelRatio||1);W=r.width;H=r.height;c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);
+  stars=Array.from({length:Math.round(W/9)},()=>({x:Math.random()*W,y:Math.random()*H*.8,p:Math.random()*6.3,s:.5+Math.random()}));
+  specks=Array.from({length:Math.round(W/12)},()=>({x:Math.random()*W,y:Math.random()*H,r:.6+Math.random()*1.4}));
+  drops=Array.from({length:Math.round(W/5)},()=>({x:Math.random()*W,y:Math.random()*H,v:.6+Math.random()*.6}))}
+ /* sun height in degrees (NOAA short formula) */
+ function sunEl(d){const r=Math.PI/180,n=d/864e5+2440587.5-2451545,L=(280.46+.9856474*n)%360,M=(357.528+.9856003*n)%360*r,lam=(L+1.915*Math.sin(M)+.02*Math.sin(2*M))*r,
+  eps=23.439*r,dec=Math.asin(Math.sin(eps)*Math.sin(lam)),ra=Math.atan2(Math.cos(eps)*Math.sin(lam),Math.cos(lam)),gm=(18.697374558+24.06570982441908*n)%24,ha=((gm*15+LON)*r-ra);
+  return Math.asin(Math.sin(LAT*r)*Math.sin(dec)+Math.cos(LAT*r)*Math.cos(dec)*Math.cos(ha))/r}
+ /* top and bottom colours by sun height; the bottom fades into the header colour */
+ const KEYS=[[-18,'#050b1c','#0b1f3a'],[-8,'#1b1840','#3a2a5e'],[-3,'#3b2a66','#c8607a'],[2,'#5d6fb8','#f29b4b'],[8,'#3f86d0','#f6c27a'],[20,'#2f7fd0','#7fc1f0'],[90,'#2a74c8','#8ccaf2']];
+ function mix(a,b,t){const A=hx(a),B=hx(b);return 'rgb('+A.map((x,i)=>Math.round(x+(B[i]-x)*t)).join(',')+')'}
+ function skyCols(e){for(let i=1;i<KEYS.length;i++)if(e<=KEYS[i][0]){const a=KEYS[i-1],b=KEYS[i],t=Math.max(0,(e-a[0])/(b[0]-a[0]));return[mix(a[1],b[1],t),mix(a[2],b[2],t)]}return[KEYS[0][1],KEYS[0][2]]}
+ function cell(G,lat,lon){const j=Math.round((lat-G.lat0)/G.step),i=Math.round((lon-G.lon0)/G.step);return j<0||i<0||j>=G.ny||i>=G.nx?-1:j*G.nx+i}
+ /* the farm's weather, re-read every 5 minutes: ICON-EU rain in the next 3 hours (mm), ECMWF wind this hour (km/h, from-direction) */
+ function readWx(){wx.at=Date.now();if(typeof D==='undefined'||!D)return;const now=new Date();
+  try{const E=D.iconeu;if(E){const q=cell(E,LAT,LON);let s=0;E.t.forEach((t,i)=>{const h=(tDate(t)-now)/36e5;if(h>0&&h<=3&&q>=0)s+=ieuRow(i)[q]||0});wx.rain=s}}catch(e){}
+  try{const G=D.gust;if(G&&G.ws){const q=cell(G,LAT,LON);let bi=0,bd=1e15;G.t.forEach((t,i)=>{const d=Math.abs(tDate(t)-now);if(d<bd){bd=d;bi=i}});if(q>=0){wx.ws=G.ws[bi][q]||0;wx.wd=G.wd?G.wd[bi][q]:270}}}catch(e){}}
+ let last=0;function frame(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;if(!document.hidden){if(Date.now()-wx.at>3e5)readWx();paint(ts/1000,dt)}if(!RM)requestAnimationFrame(frame)}
+ function paint(t,dt){g.setTransform(dpr,0,0,dpr,0,0);const e=sunEl(new Date()),[top,bot]=skyCols(e),gr=g.createLinearGradient(0,0,0,H);
+  gr.addColorStop(0,top);gr.addColorStop(.62,bot);gr.addColorStop(1,'#0e2a47');g.fillStyle=gr;g.fillRect(0,0,W,H);
+  /* the sun or moon glow low on the east (morning) or west (afternoon) side */
+  const am=new Date().getHours()<12,sx=am?W*.82:W*.18;if(e>-6){const r=g.createRadialGradient(sx,H*.75,0,sx,H*.75,W*.35);r.addColorStop(0,e>0?'rgba(255,214,140,.55)':'rgba(255,150,120,.35)');r.addColorStop(1,'rgba(255,200,140,0)');g.fillStyle=r;g.fillRect(0,0,W,H)}
+  if(e<-6){const a=Math.min(1,(-6-e)/8);stars.forEach(s=>{g.globalAlpha=a*(.35+.65*(.5+.5*Math.sin(t*1.3+s.p)));g.fillStyle='#fff';g.fillRect(s.x,s.y,s.s,s.s)});g.globalAlpha=1}
+  /* wind: light specks drifting the way the wind blows, speed from km/h */
+  const ws=wx.ws||0,dir=((wx.wd||270)+180)*Math.PI/180,vx=Math.sin(dir)*(6+ws*1.6),vy=-Math.cos(dir)*(2+ws*.25);
+  g.fillStyle='rgba(255,255,255,.35)';specks.forEach(p=>{p.x+=vx*dt;p.y+=vy*dt*.3;if(p.x>W+4)p.x=-4;if(p.x<-4)p.x=W+4;if(p.y>H)p.y=0;if(p.y<0)p.y=H;g.beginPath();g.arc(p.x,p.y,p.r,0,7);g.fill()});
+  /* rain in the next 3 hours: falling streaks, more of them for more rain */
+  if(wx.rain>=.1){const n=Math.min(drops.length,Math.round(drops.length*Math.min(1,.25+wx.rain/6)));g.strokeStyle='rgba(170,215,255,.6)';g.lineWidth=1;g.beginPath();
+   for(let i=0;i<n;i++){const d=drops[i];d.y+=d.v*140*dt;d.x+=vx*dt*.2;if(d.y>H){d.y=-6;d.x=Math.random()*W}g.moveTo(d.x,d.y);g.lineTo(d.x+vx*.02,d.y+6)}g.stroke()}}
+ size();addEventListener('resize',size);readWx();if(RM){paint(0,0);setInterval(()=>{readWx();paint(0,0)},3e5)}else requestAnimationFrame(frame);
+})();
 </script>
 </body></html>

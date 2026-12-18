@@ -661,7 +661,7 @@ Promise.all([fetch('tiles/tiles.json').then(r=>r.json()),fetch(SITE?'../data/for
   /* rain in the next 3 hours: falling streaks, more of them for more rain */
   if(wx.rain>=.1){const n=Math.min(drops.length,Math.round(drops.length*Math.min(1,.25+wx.rain/6)));g.strokeStyle='rgba(170,215,255,.6)';g.lineWidth=1;g.beginPath();
    for(let i=0;i<n;i++){const d=drops[i];d.y+=d.v*140*dt;d.x+=vx*dt*.2;if(d.y>H){d.y=-6;d.x=Math.random()*W}g.moveTo(d.x,d.y);g.lineTo(d.x+vx*.02,d.y+6)}g.stroke()}}
- size();addEventListener('resize',size);readWx();if(RM){paint(0,0);setInterval(()=>{readWx();paint(0,0)},3e5)}else requestAnimationFrame(frame);
+ size();addEventListener("resize",()=>{size();paint(0,0)});readWx();paint(0,0);if(RM){paint(0,0);setInterval(()=>{readWx();paint(0,0)},3e5)}else requestAnimationFrame(frame);
 })();
 </script>
 </body></html>

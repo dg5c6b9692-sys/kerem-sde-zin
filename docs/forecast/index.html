@@ -281,7 +281,7 @@ const radAgo=t=>{const m=Math.max(0,Math.round((ilNow()-tDate(t))/60e3));return 
 /* load the radar pictures one by one (owner, 2026-12-17: "I still don't see the radar button on the iPhone app"): before, the tab
    appeared only after all 25 pictures had answered, so one slow picture on a phone held it back. Now each picture has 15 s,
    the radar is ready as soon as the first one arrives, and RAD.st says what happened (shown if no picture loads) */
-RAD.st='loading';RAD.want=false;
+RAD.st='';RAD.want=false;
 function radUpdate(){const n=ilNow(),lim=new Date(n-2*3600e3-60e3);Object.keys(RAD.img).forEach(t=>{if(tDate(t)<lim)delete RAD.img[t]});
  const had=RAD.t.length,onLast=D&&D.axis==='rad'&&st.ti===D.times.length-1,old=D&&D.axis==='rad'?D.times[st.ti]:null;RAD.t=Object.keys(RAD.img).sort();if(!D||!RAD.t.length)return;
  if(RAD.want){RAD.want=false;st.v='p';st.s='rad';refresh();return}
@@ -621,7 +621,7 @@ const ld=(key,src)=>{if(imgs[key])return;const im=new Image();im.decoding='async
 function loadLayer(t,p){const e=p==='img'?'jpg':'png';for(let x=t.x0;x<=t.x1;x++)for(let y=t.y0;y<=t.y1;y++)ld(p+'_'+x+'_'+y,'tiles/'+p+'_'+x+'_'+y+'.'+e);
  if(t.wide){const w=t.wide;for(let x=w.x0;x<=w.x1;x++)for(let y=w.y0;y<=w.y1;y++)ld(p+'6_'+x+'_'+y,'tiles/'+p+'6_'+x+'_'+y+'.'+e)}}
 /* fade the map in when its first layer has arrived (or after 1.5 s at most) */
-let shown=false;cv.style.opacity=0;cv.style.transition='opacity .35s ease-out';function showMap(){if(shown)return;shown=true;cv.style.opacity=1}setTimeout(showMap,1500);
+let shown=false;cv.style.opacity=0;cv.style.transition='opacity .35s ease-out';function showMap(){if(shown)return;shown=true;if(document.hidden)cv.style.transition='none';cv.style.opacity=1}setTimeout(showMap,1500);
 function mapReady(){if(shown||!TL)return;const p=st.lay==='osm'?'cyc':'img';for(const k in imgs)if(k.startsWith(p)&&!imgs[k].complete)return;setTimeout(showMap,50)}
 const tlP=fetch('tiles/tiles.json').then(r=>r.json()).then(t=>{TL=t;const cur=st.lay==='osm'?'cyc':'img';loadLayer(t,cur);setTimeout(()=>loadLayer(t,cur==='img'?'cyc':'img'),3000);draw();return t});
 Promise.all([tlP,fetch(SITE?'../data/forecast.json':'data.json').then(r=>r.json())]).then(([t,d])=>{D=d;prepPic();fit();setTimeout(startRadar,4000);

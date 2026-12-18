@@ -213,6 +213,8 @@ $('play').onclick=()=>{if(timer)return stop();if(cur>=30)show(0);$('play').textC
 addEventListener('keydown',e=>{if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click()});
 $('scp').onclick=()=>{SC.run=!SC.run;$('scp').textContent=SC.run?'❚❚':'▶'};$('tsc').oninput=e=>{SC.run=false;$('scp').textContent='▶';SC.t=SC.I.t0+e.target.value*6e4;drawScene()};addEventListener('resize',drawScene);sceneDrag();requestAnimationFrame(sceneLoop);
 strip();events();show(0);setInterval(()=>{const t=today0();if(t.join()!==T0.join()){T0=t;cache.clear();strip();events()}if(cur===0)show(0)},60e3);
+/* offline cache and tile cache (the site's sw.js, scope /kerem-sde-zin/), also inside the Weather home-screen app */
+if(/github\.io$/.test(location.hostname)&&'serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js').catch(()=>{});
 </script>
 </body>
 </html>

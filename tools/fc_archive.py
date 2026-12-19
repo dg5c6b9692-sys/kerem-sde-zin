@@ -6,7 +6,7 @@ Reads forecast.json (forecast_map_fetch.sh) and the IMS station list, takes each
 (nearest grid cell) and appends one line per model, run and forecast time to ARCHIVE/YYYY-MM.csv:
     model,run,valid,hours,v1,v2,...   (v in mm in that window, in the station order of ARCHIVE/stations.csv; empty = outside the model)
 Models: cosmo / ifsil / iconil = IMS COSMO-IL, ECMWF-IL, ICON-IL 3-hour maps read from pictures (a value is the MIDDLE of its IMS
-colour step, as on the map); iconeu = DWD ICON-EU, 1 hour, exact. A run already stored (ARCHIVE/runs.txt) is skipped, so running
+colour step, as on the map); iconeu = DWD ICON-EU, ecmh = ECMWF IFS 9 km, arpege = Meteo-France ARPEGE, 1 hour, exact. A run already stored (ARCHIVE/runs.txt) is skipped, so running
 it every 6 hours stores each run once. valid = END of the window, Israel local time as in forecast.json.
 Args: forecast.json stations.json ARCHIVE_dir.  Python standard library only (GitHub job and Mac)."""
 import json, os, re, sys
@@ -49,22 +49,28 @@ def main(fc_path, st_path, adir):
             out.append('%s,%s,%s,3,%s' % (key, run, t[:16], ','.join(vals)))
         new_runs.append(key + ' ' + run)
 
-    E = D.get('iconeu')
-    if E and E.get('v'):
+    # hourly models (ICON-EU; since 2026-12-20 also ECMWF IFS 9 km and ARPEGE), all in the hourly_rain_fetch.sh format
+    for key in ('iconeu', 'ecmh', 'arpege'):
+        E = D.get(key)
+        if not (E and E.get('v')):
+            continue
         run = E.get('made', '')
-        if 'iconeu ' + run not in done:
-            idx = [cell(E, *p) if p else None for p in pts]
-            n = E['nx'] * E['ny']
-            for t, s in zip(E['t'], E['v']):
-                a = s.split(',') if s else [''] * n
-                vals = []
-                for k in idx:
-                    if k is None: vals.append('')
-                    else:
-                        x = a[k] if k < len(a) else ''
-                        vals.append('' if x == 'x' else ('%g' % (int(x) / 10) if x else '0'))
-                out.append('iconeu,%s,%s,1,%s' % (run, t[:16], ','.join(vals)))
-            new_runs.append('iconeu ' + run)
+        if key + ' ' + run in done:
+            continue
+        idx = [cell(E, *p) if p else None for p in pts]
+        n = E['nx'] * E['ny']
+        for t, s in zip(E['t'], E['v']):
+            if s is None:
+                continue
+            a = s.split(',') if s else [''] * n
+            vals = []
+            for k in idx:
+                if k is None: vals.append('')
+                else:
+                    x = a[k] if k < len(a) else ''
+                    vals.append('' if x == 'x' else ('%g' % (int(x) / 10) if x else '0'))
+            out.append('%s,%s,%s,1,%s' % (key, run, t[:16], ','.join(vals)))
+        new_runs.append(key + ' ' + run)
 
     by_month = {}
     for l in out:

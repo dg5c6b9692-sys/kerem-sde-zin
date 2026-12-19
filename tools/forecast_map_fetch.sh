@@ -41,17 +41,19 @@ rm -rf $T
 PREV=""; for f in docs/data/forecast.json web/docs/data/forecast.json "$HOME/Desktop/Kerem  sde zin/web/docs/data/forecast.json"; do [[ -s $f ]] && { PREV=$f; break }; done
 # Wind gusts (2026-12-16): .gust = ECMWF IFS 9 km hourly gust forecast (gust_fc_fetch.sh), .gobs = IMS measured gusts of the last hour (ims_gust_obs.sh; the 30-minute job also writes docs/data/gusts.json).
 # ICON-EU 1-hour rain (2026-12-17): .iconeu from iconeu_fetch.sh (Open-Meteo, at most twice a day: it keeps the previous copy when under 11 h old).
+# More 1-hour rain (2026-12-20, owner: "i need the 1 hour runs"): .ecmh = ECMWF IFS 9 km and .arpege = Météo-France ARPEGE 0.1°, both 720 points on a 0.1° grid,
+# by hourly_rain_fetch.sh (which now also does ICON-EU); each at most twice a day. Open-Meteo calls a day: gust 4 x 798 + iconeu 2 x 1827 + 2 x 2 x 720 = 9,726 of 10,000.
 # time budget (2026-12-18: on a slow IMS night the 6-hourly job ran past its 30-minute limit and was cancelled, losing the whole run):
 # each source gets at most its own budget and the whole loop ends by DEADLINE (26 min); a source cut short keeps its previous copy.
 # GNU timeout on the GitHub runner; on the Mac (no timeout command) sources run without a limit.
 DEADLINE=$((SECONDS + ${FC_BUDGET:-1560})); TO=$(command -v timeout || command -v gtimeout || true)
 lim() { local b=$1; shift; local left=$((DEADLINE - SECONDS)); (( left < b )) && b=$left; (( b < 20 )) && { echo "no time left, skipped" >&2; return 1 }
   if [[ -n $TO ]]; then $TO $b "$@"; else "$@"; fi }
-for pm in cosmo3:cosmo ifs3:ifsil icon3:iconil iconeu:iconeu ai:ai gust:gust gobs:gobs; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
+for pm in cosmo3:cosmo ifs3:ifsil icon3:iconil iconeu:iconeu ecmh:ecmh arpege:arpege ai:ai gust:gust gobs:gobs; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
   ok=0; case $m in
     ai) lim 300 zsh ${0:A:h}/ims_ai_fetch.sh "$tmp" >&2 && ok=1;;
     gust) lim 200 zsh ${0:A:h}/gust_fc_fetch.sh "$tmp" >&2 && ok=1;;
-    iconeu) lim 300 zsh ${0:A:h}/iconeu_fetch.sh "$tmp" "$PREV" >&2 && ok=1;;
+    iconeu|ecmh|arpege) lim 300 zsh ${0:A:h}/hourly_rain_fetch.sh $m "$tmp" "$PREV" >&2 && ok=1;;
     gobs) lim 90 bash ${0:A:h}/ims_gust_obs.sh ${0:A:h}/ims_stations.json "$tmp" >&2 && ok=1;;
     *) lim 330 zsh ${0:A:h}/il_rain_fetch.sh ${m%3} "$tmp" >&2 && ok=1;;
   esac

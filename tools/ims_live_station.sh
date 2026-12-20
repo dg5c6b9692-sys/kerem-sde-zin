@@ -7,6 +7,10 @@
 # (>= 3 readings) moved to real Israel time (+1 h in summer time, as ims_station_json.sh), replacing the same hours, last 744 kept;
 # days recomputed for dates that now have >= 20 hours. So the GitHub job (no IMS token) keeps the blue station line fresh.
 # Args: [json] [station id on the page, default 47]. Plain bash + curl + jq, runs on the Mac and on GitHub.
+# LIVE MAP (2026-12-20, owner: "add to the app: online temp, online wind"): with LIVE_OUT=path and LIVE_ST=stations file
+# (ims_live_stations.json: sid -> [English name, Hebrew name, lat, lon, height]) it also writes the newest value of every
+# station from the same download: {t, obs:[{id,n,he,lat,lon, ta °C, tt, rh %, ws km/h, wd deg (from), g gust km/h, lt}]}
+# (IMS station time = winter time UTC+2; wind m/s x 3.6), for the weather app's "Online temp" / "Online wind" layers.
 set -e
 OUT=${1:-web/docs/data/ims98.json}; SID=${2:-47}; JQ=$(command -v jq || echo /usr/bin/jq); T=$(mktemp -d)
 curl -sf --compressed -m 120 -A "Mozilla/5.0" -o "$T/all.json" https://ims.gov.il/he/hourly_observations_full || { echo "ims_live: download failed"; rm -rf "$T"; exit 1; }
@@ -25,5 +29,19 @@ n=$("$JQ" length "$T/td.json"); [ "$n" -ge 6 ] || { echo "ims_live: only $n read
  | ($D|map({key:.[0], value:.[1]})|from_entries) as $DN
  | .hours = $H | .updated = $up
  | .days = ((.days | map(select(.[0] as $k | $DN[$k] == null))) + $D | sort_by(.[0]))' "$OUT" > "$T/out.json"
-mv "$T/out.json" "$OUT"; rm -rf "$T"
+mv "$T/out.json" "$OUT"
+if [ -n "$LIVE_OUT" ] && [ -s "$LIVE_ST" ]; then
+ "$JQ" -c --slurpfile st "$LIVE_ST" '
+  def num: if . == null or . == "" then null else (tonumber? // null) end;
+  [.data.hourly_observations_map | to_entries | sort_by(.key)[] | .key as $t | .value | to_entries[] | {id:.key, t:$t[0:16], v:.value}] as $R
+  | ($R|group_by(.id)|map(
+      (map(select((.v.TD|num)!=null))|last) as $a | (map(select((.v.WS|num)!=null))|last) as $w | $st[0][.[0].id] as $m
+      | select($m != null and ($a != null or $w != null))
+      | {id:.[0].id, n:$m[0], he:$m[1], lat:$m[2], lon:$m[3]}
+        + (if $a then {ta:((($a.v.TD|num)*10|round)/10), tt:$a.t, rh:(($a.v.RH|num)|if .==null then null else round end)} else {} end)
+        + (if $w then {ws:((($w.v.WS|num)*3.6)|round), wd:(($w.v.WD|num)|if .==null then null else round end), g:((($w.v.WSmax|num)//($w.v.WS|num))*3.6|round), lt:$w.t} else {} end))) as $O
+  | {t:([$O[]|.tt,.lt|select(.!=null)]|max), obs:$O}' "$T/all.json" > "$T/live.json" && mv "$T/live.json" "$LIVE_OUT" \
+ && echo "ims_live: $("$JQ" '[.obs[]|select(.ta!=null)]|length' "$LIVE_OUT") stations with temperature, $("$JQ" '[.obs[]|select(.ws!=null)]|length' "$LIVE_OUT") with wind, to $("$JQ" -r .t "$LIVE_OUT") -> $LIVE_OUT"
+fi
+rm -rf "$T"
 echo "ims_live: station $SID, $n readings, $OUT now to $("$JQ" -r '.hours[-1][0]' "$OUT")"

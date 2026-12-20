@@ -49,12 +49,14 @@ PREV=""; for f in docs/data/forecast.json web/docs/data/forecast.json "$HOME/Des
 DEADLINE=$((SECONDS + ${FC_BUDGET:-1560})); TO=$(command -v timeout || command -v gtimeout || true)
 lim() { local b=$1; shift; local left=$((DEADLINE - SECONDS)); (( left < b )) && b=$left; (( b < 20 )) && { echo "no time left, skipped" >&2; return 1 }
   if [[ -n $TO ]]; then $TO $b "$@"; else "$@"; fi }
-for pm in cosmo3:cosmo ifs3:ifsil icon3:iconil iconeu:iconeu ecmh:ecmh arpege:arpege ai:ai gust:gust gobs:gobs; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
+for pm in cosmo3:cosmo ifs3:ifsil icon3:iconil iconeu:iconeu ecmh:ecmh arpege:arpege ai:ai gust:gust gobs:gobs live:live; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
   ok=0; case $m in
     ai) lim 300 zsh ${0:A:h}/ims_ai_fetch.sh "$tmp" >&2 && ok=1;;
     gust) lim 200 zsh ${0:A:h}/gust_fc_fetch.sh "$tmp" >&2 && ok=1;;
     iconeu|ecmh|arpege) lim 300 zsh ${0:A:h}/hourly_rain_fetch.sh $m "$tmp" "$PREV" >&2 && ok=1;;
     gobs) lim 90 bash ${0:A:h}/ims_gust_obs.sh ${0:A:h}/ims_stations.json "$tmp" >&2 && ok=1;;
+    # IMS stations now (2026-12-20): temperature and wind at every station, from the IMS public live page (the website reloads ../data/live.json)
+    live) lim 120 env LIVE_OUT="$tmp" LIVE_ST=${0:A:h}/ims_live_stations.json bash ${0:A:h}/ims_live_station.sh "${OUT:h}/ims98.tmp.json" >&2 && ok=1; rm -f "${OUT:h}/ims98.tmp.json";;
     *) lim 330 zsh ${0:A:h}/il_rain_fetch.sh ${m%3} "$tmp" >&2 && ok=1;;
   esac
   if (( ok )); then jq -c --slurpfile c "$tmp" --arg k $key '. + {($k): $c[0]}' $OUT > $OUT.tmp && mv $OUT.tmp $OUT

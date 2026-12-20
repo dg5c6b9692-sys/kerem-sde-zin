@@ -40,5 +40,11 @@ jobs:
               git add archive/obs
               git commit -qm "IMS rain obs" && git push || true
             fi
+            # IMS stations from the public live page (2026-12-20, no token): the blue Sde Boker line on the air graph (ims98.json)
+            # and every station's temperature and wind now for the weather app's Online temp / Online wind (live.json)
+            if LIVE_OUT=docs/data/live.json LIVE_ST=tools/ims_live_stations.json bash tools/ims_live_station.sh docs/data/ims98.json; then
+              git add docs/data/ims98.json docs/data/live.json
+              git commit -qm "IMS station" && git push || true
+            fi
             if [ "$i" -lt 4 ]; then sleep 1800; fi
           done

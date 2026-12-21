@@ -725,7 +725,8 @@ Promise.all([tlP,fetch(SITE?'../data/forecast.json':'data.json').then(r=>r.json(
    in the next 3 hours at the farm, and drifting light specks whose speed is the ECMWF wind there this hour.
    Home-screen app only (display-mode standalone) or with ?band in the address; still picture with prefers-reduced-motion. */
 (function(){
- const want=matchMedia('(display-mode: standalone)').matches||navigator.standalone||/[?&]band/.test(location.search);if(!want)return;
+ /* switched off 2026-12-21 (owner: "make the top of the screen smooth, same colour, like it was before"); ?band still shows it for a look */
+ const want=/[?&]band/.test(location.search);if(!want)return;
  document.body.classList.add('band');const hd=document.querySelector('header'),c=document.createElement('canvas');c.id='sky';hd.prepend(c);const g=c.getContext('2d');
  const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,LAT=30.8745,LON=34.7865;let W=0,H=0,dpr=1,wx={rain:0,ws:0,wd:270,at:0},stars=[],specks=[],drops=[];
  function size(){const r=c.getBoundingClientRect();dpr=Math.min(3,devicePixelRatio||1);W=r.width;H=r.height;c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);

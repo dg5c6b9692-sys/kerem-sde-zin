@@ -360,7 +360,7 @@ function tiles(l){const zs=Math.round(Z+Math.log2(view.k*DPR));
  else if(zs>=7)for(let x=TL.x0;x<=TL.x1;x++)for(let y=TL.y0;y<=TL.y1;y++)bundle(l+'_'+x+'_'+y,Z,x,y);
  if(!SITE)return;
  /* the sharpest zoom level whose tiles number at most 160 (before: over 80 tiles meant falling back to the blurry bundled ones) */
- let z=Math.max(3,Math.min(l==='img'||l==='ref'?15:16,zs)),span,x0,x1,y0,y1;
+ let z=Math.max(3,Math.min(l==='ihm'?16:18,zs)),span,x0,x1,y0,y1;
  for(;;){span=256*2**(Z-z);x0=Math.floor(view.x/span);x1=Math.floor((view.x+W/view.k)/span);y0=Math.floor(view.y/span);y1=Math.floor((view.y+H/view.k)/span);if((x1-x0+1)*(y1-y0+1)<=160||z<=3)break;z--}
  if(l==='ihm'?z<7:(z===6||z===Z||(l==='he'&&z<10)))return;const s=span*view.k;
  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const key=l+z+'/'+x+'/'+y;let im=live.get(key);
@@ -606,8 +606,8 @@ function fit(){const DB=dataBox();if(DB)return fitCover(DB);const a=[29.45,34.25
 /* smooth fly to a blue dot (owner, 2026-12-21: "when pressing Sde Boker, Nir Yitzhak and Yagur, zoom in and put them in the centre of the screen, with a smooth zoom"):
    about 30 km across the map width, 1.6 s; the zoom is eased on a log scale and the centre moves so the dot glides to the middle; any touch, wheel or zoom button stops it */
 let fly=null,OFFV=null,flown=null;
-/* fly-in: the 5 km circle fills about 90 % of the shorter side */
-const flyK=lon=>kMax()*.9;
+/* fly-in: the 5 km circle fills about 90 % of the shorter side (the + button zooms on to 1 km) */
+const flyK=lon=>kMax(10)*.9;
 function flyTo(lat,lon){flyView(Math.max(view.k,flyK(lon)),[wx(lon),wy(lat)]);userView=true}
 /* a second tap on the same blue dot flies back out to the whole country (owner, 2026-12-21: "if pushed again, zoom out to full country view") */
 function flyHome(){const v={...view};fit();const k1=view.k,c1=[view.x+W/2/view.k,view.y+H/2/view.k];Object.assign(view,v);flyView(k1,c1,()=>{userView=false;fit();draw()})}
@@ -619,8 +619,8 @@ function flyView(k1,c1,done){const c0=[view.x+W/2/view.k,view.y+H/2/view.k],k0=v
    f=k0===k1?e:(1/k0-1/k)/(1/k0-1/k1),cx=c0[0]+(c1[0]-c0[0])*f,cy=c0[1]+(c1[1]-c0[1])*f;
   view.k=k;view.x=cx-W/2/k;view.y=cy-H/2/k;if(t<1){draw();requestAnimationFrame(step)}else{fly=null;draw();if(done)done()}};
  requestAnimationFrame(step)}
-/* kMax: the closest zoom = 10 km (a 5 km radius) across the shorter side of the map (owner, 2026-12-21: "make zooming in more: to 5 km radius") */
-function kMax(){const la=latOf(view.y+H/2/view.k),kmpx=40075*Math.cos(la*Math.PI/180)/(256*2**Z);return Math.max(8,Math.min(W,H)*kmpx/10)}
+/* kMax(km): the zoom that shows km across the shorter side of the map; the closest zoom is 2 km = a 1 km radius (owner, 2026-12-21: "make it zoom in to a radius of 1 km") */
+function kMax(km=2){const la=latOf(view.y+H/2/view.k),kmpx=40075*Math.cos(la*Math.PI/180)/(256*2**Z);return Math.max(8,Math.min(W,H)*kmpx/km)}
 function zoom(f,sx=W/2,sy=H/2){fly=null;const nk=Math.max(.025,Math.min(kMax(),view.k*f)),wxp=sx/view.k+view.x,wyp=sy/view.k+view.y;userView=true;view.k=nk;view.x=wxp-sx/nk;view.y=wyp-sy/nk;draw()}
 $('#zin').onclick=()=>zoom(1.5);$('#zout').onclick=()=>zoom(1/1.5);$('#zfit').onclick=()=>{fit();userView=false;draw()};
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.offsetX,e.offsetY)},{passive:false});

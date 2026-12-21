@@ -205,11 +205,11 @@ if(SITE&&/\/kerem-sde-zin\/(index\.html)?([?#].*)?$/.test(document.referrer))$("
 /* only 3-hour and daily sources (owner, 2026-12-16: "take out the 6 h option including the models that give only 6 h"): rain from the IMS 3-hour model maps, temperature and wind from the IMS AI daily maps */
 /* elements (top tabs; Radar is an extra tab added in segs) and sources: SRC order = button order; ELS = sources per element; SH short names, COL colours, NAME long names */
 const VARS={p:{n:'Rain, 3 h',u:'mm',lo:0,hi:15,sp:8,f:1},t:{n:'Temperature',u:'°C',lo:-4,hi:36,sp:6,f:0},w:{n:'Wind',u:'km/h',lo:0,hi:60,sp:20,f:0}};
-const SRC=[['icn','ICON-IL'],['cos','COSMO-IL'],['ecm','ECMWF-IL'],['ieu','ICON-EU 1 h'],['ehr','ECMWF 9 km 1 h'],['arp','ARPEGE 1 h'],['cmb','COSMO-IL + ICON-IL'],['rad','IMS radar now'],['ot','Online temp (IMS stations, now)'],['tx','15 days forecast: daily highest (IMS AI)'],['tn','15 days forecast: daily lowest (IMS AI)'],['ow','Online wind (IMS stations, now)'],['wx','15 days forecast: wind (IMS AI, daily strongest)'],['wnd','Wind hourly (ECMWF, moving)'],['gst','Gust forecast (ECMWF, hourly)']];
-const ELS={p:['icn','cos','ecm','ieu','ehr','arp','cmb'],t:['ot','tx','tn'],w:['ow','wx','wnd','gst']},AIK={tx:'t',tn:'t',wx:'w'};
-const SH={gst:"Gusts",obs:"Measured",ot:"Online temp",ow:"Online wind",tx:"High · 15 days forecast",tn:"Low · 15 days forecast",wx:"15 days forecast",wnd:"Hourly",ims:"IMS",cos:"COSMO-IL",ecm:"ECMWF-IL",icn:"ICON-IL",ieu:"ICON-EU",ehr:"ECMWF 1h",arp:"ARPEGE",cmb:"Combined",rad:"Radar",ifs:"IFS",gfs:"GFS",avg:"Average",spr:"Disagree"};
-const COL={gst:'#ffb347',obs:'#ff5ca8',ot:'#ffd166',ow:'#7ee0ff',tx:'#ff7a5c',tn:'#5cb8ff',wx:'#c7f26a',wnd:'#9ad0ff',ims:'#ff7a1a',cos:'#ffd23f',ecm:'#ff8fd0',icn:'#7be08a',ieu:'#3fd9c9',ehr:'#ffa04d',arp:'#b18cff',cmb:'#f2f2f2',rad:'#5ec8ff',ifs:'#4fb3e8',gfs:'#d9a4ff'};
-const NAME={gst:'ECMWF gust forecast (9 km, hourly)',obs:'IMS measured gusts, strongest of the last hour',ot:'IMS stations, measured temperature now',ow:'IMS stations, measured wind now',tx:'IMS AI daily highest (15 days forecast)',tn:'IMS AI daily lowest (15 days forecast)',wx:'IMS AI wind, daily strongest (15 days forecast)',wnd:'ECMWF wind, hourly (9 km)',ims:'IMS forecast',cos:'COSMO-IL',ecm:'ECMWF-IL',icn:'ICON-IL',ieu:'ICON-EU (DWD 7 km, 1 h)',ehr:'ECMWF IFS (9 km, 1 h)',arp:'ARPEGE (Météo-France 0.1°, 1 h)',cmb:'COSMO-IL + ICON-IL average',rad:'IMS radar',ifs:'ECMWF IFS',gfs:'NOAA GFS'};
+const SRC=[['icn','ICON-IL'],['cos','COSMO-IL'],['ecm','ECMWF-IL'],['ieu','ICON-EU 1 h'],['ehr','ECMWF 9 km 1 h'],['arp','ARPEGE 1 h'],['agp','Agro forecast 1 h (Ministry of Agriculture)'],['cmb','COSMO-IL + ICON-IL'],['rad','IMS radar now'],['ot','Online temp (IMS stations, now)'],['tx','15 days forecast: daily highest (IMS AI)'],['tn','15 days forecast: daily lowest (IMS AI)'],['agt','Agro forecast 1 h (Ministry of Agriculture)'],['ow','Online wind (IMS stations, now)'],['wx','15 days forecast: wind (IMS AI, daily strongest)'],['wnd','Wind hourly (ECMWF, moving)'],['gst','Gust forecast (ECMWF, hourly)'],['agw','Agro forecast 1 h (Ministry of Agriculture)']];
+const ELS={p:['icn','cos','ecm','ieu','ehr','arp','agp','cmb'],t:['ot','tx','tn','agt'],w:['ow','wx','wnd','gst','agw']},AIK={tx:'t',tn:'t',wx:'w'};
+const SH={agp:"Agro 1 h",agt:"Agro 1 h",agw:"Agro 1 h",gst:"Gusts",obs:"Measured",ot:"Online temp",ow:"Online wind",tx:"High · 15 days forecast",tn:"Low · 15 days forecast",wx:"15 days forecast",wnd:"Hourly",ims:"IMS",cos:"COSMO-IL",ecm:"ECMWF-IL",icn:"ICON-IL",ieu:"ICON-EU",ehr:"ECMWF 1h",arp:"ARPEGE",cmb:"Combined",rad:"Radar",ifs:"IFS",gfs:"GFS",avg:"Average",spr:"Disagree"};
+const COL={agp:'#9be15d',agt:'#9be15d',agw:'#9be15d',gst:'#ffb347',obs:'#ff5ca8',ot:'#ffd166',ow:'#7ee0ff',tx:'#ff7a5c',tn:'#5cb8ff',wx:'#c7f26a',wnd:'#9ad0ff',ims:'#ff7a1a',cos:'#ffd23f',ecm:'#ff8fd0',icn:'#7be08a',ieu:'#3fd9c9',ehr:'#ffa04d',arp:'#b18cff',cmb:'#f2f2f2',rad:'#5ec8ff',ifs:'#4fb3e8',gfs:'#d9a4ff'};
+const NAME={agp:'Ministry of Agriculture forecast (virtual stations, 1 h)',agt:'Ministry of Agriculture forecast (virtual stations, 1 h)',agw:'Ministry of Agriculture forecast (virtual stations, 1 h)',gst:'ECMWF gust forecast (9 km, hourly)',obs:'IMS measured gusts, strongest of the last hour',ot:'IMS stations, measured temperature now',ow:'IMS stations, measured wind now',tx:'IMS AI daily highest (15 days forecast)',tn:'IMS AI daily lowest (15 days forecast)',wx:'IMS AI wind, daily strongest (15 days forecast)',wnd:'ECMWF wind, hourly (9 km)',ims:'IMS forecast',cos:'COSMO-IL',ecm:'ECMWF-IL',icn:'ICON-IL',ieu:'ICON-EU (DWD 7 km, 1 h)',ehr:'ECMWF IFS (9 km, 1 h)',arp:'ARPEGE (Météo-France 0.1°, 1 h)',cmb:'COSMO-IL + ICON-IL average',rad:'IMS radar',ifs:'ECMWF IFS',gfs:'NOAA GFS'};
 const RAMP={
  t:[[0,'#283b9c'],[.18,'#2f86d6'],[.36,'#3fc1b0'],[.52,'#a9de5b'],[.66,'#f7d63c'],[.82,'#f2892b'],[1,'#c4243c']],
  p:[[0,'#9fd8ff'],[.15,'#4fa7f2'],[.4,'#2457d6'],[.7,'#7a2fc4'],[1,'#d02f9c']],
@@ -251,6 +251,7 @@ function gridVal(arr,lat,lon,gg){const g=gg||G(),fy=(lat-g.lat0)/g.step,fx=(lon-
 /* field(s,k,ti) = one map layer for source s, element k, time ti, cached; valAt() reads a value from it */
 const cache=new Map();
 function field(s,k,ti){const key=s+k+ti+(st.h3?'h3':'');if(cache.has(key))return cache.get(key);let f;
+ if(AG[s]){f={cos:true,C:null,cg:null};cache.set(key,f);return f}
  const comb=M=>{const A=['ifs','gfs'].map(m=>M[m][k][ti]);return A[0].map((_,i)=>{const v=A.map(a=>a[i]);if(k==='d'||v.some(x=>x==null))return null;return s==='avg'?(v[0]+v[1])/2:Math.max(...v)-Math.min(...v)})};
  if(H1[s])f=h1Field(s,ti);else if(D.axis==='h1')f={cos:true,C:null,cg:null};else if(s==='wnd')f=wndField(k,ti);else if(s==='gst')f=gstField(k,ti);else if(OBS[s])f={cos:true,C:null,cg:null};else if(AIK[s])f=aiField(s,k,ti);else if(s==='rad')f={cos:true,C:null,cg:null};else if(s==='cmb')f=cmbField(ti);else if(st.h3&&!PIC[s])f={cos:true,C:null,cg:null};else if(s==='avg'||s==='spr')f={grid:comb(D.models),grid2:D.outer?comb(D.outer.models):null};
  else if(PIC[s])f=picField(s,ti);else if(s==='ims')f=imsField(k,ti);else f={grid:D.models[s][k][ti],grid2:D.outer?D.outer.models[s][k][ti]:null};
@@ -311,7 +312,7 @@ const aiDec={};function aiField(s,k,ti){const A=D.ai;if(!A||AIK[s]!==k||D.axis!=
 function mkDisc(R){const o=[];for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++)if(dx*dx+dy*dy<=R*R)o.push([dy,dx]);return o}
 let AREA_KM=5,DISC=mkDisc(5);const pvc=new Map();
 function setArea(){const r=H1[st.s]?10:5;if(r!==AREA_KM){AREA_KM=r;DISC=mkDisc(r);pvc.clear()}}
-function ptVal(s,k,ti){const p=st.pt;if(k!=='p'||s==='ims'||s==='rad')return valAt(s,k,ti,p.lat,p.lon);const key=s+'|'+ti+'|'+(D.axis||'')+'|'+p.lat+','+p.lon;if(pvc.has(key))return pvc.get(key);
+function ptVal(s,k,ti){if(AG[s])return agPt(s,ti);const p=st.pt;if(k!=='p'||s==='ims'||s==='rad')return valAt(s,k,ti,p.lat,p.lon);const key=s+'|'+ti+'|'+(D.axis||'')+'|'+p.lat+','+p.lon;if(pvc.has(key))return pvc.get(key);
  const cl=Math.cos(p.lat*Math.PI/180);let sum=0,n=0;for(const[dy,dx]of DISC){const v=valAt(s,k,ti,p.lat+dy/111.32,p.lon+dx/(111.32*cl));if(v!=null){sum+=v;n++}}
  const r=n>=DISC.length/2?sum/n:null;pvc.set(key,r);return r}
 /* wind gusts (owner, 2026-12-16): ECMWF IFS 9 km hourly gust forecast on a 0.15 degree grid (scripts/gust_fc_fetch.sh), and the IMS measured gusts of the last hour at ~65 stations (scripts/ims_gust_obs.sh; on the website refreshed every 30 minutes from data/gusts.json) */
@@ -339,7 +340,7 @@ function obsDots(){const G=OB();if(!G)return;cx.textAlign='center';cx.textBaseli
  cx.fillStyle='rgb('+c.map(Math.round).join(',')+')';cx.strokeStyle='#04121f';cx.lineWidth=2;cx.beginPath();cx.arc(sx,sy,r,0,7);cx.fill();cx.stroke();
  cx.font='700 '+(r>7?11:10)+'px Inter,sans-serif';cx.lineWidth=3;cx.strokeStyle='rgba(4,12,22,.9)';cx.strokeText(tx,sx,sy-r-8);cx.fillStyle='#fff';cx.fillText(tx,sx,sy-r-8);
  if(view.k>=1.4){cx.font='500 10px Inter,sans-serif';cx.strokeText(o.n,sx,sy+r+9);cx.fillStyle='#cfe3f5';cx.fillText(o.n,sx,sy+r+9)}})}
-function valAt(s,k,ti,lat,lon){if(OBS[s])return (s==='ot'?k==='t':k==='w')?obsVal(lat,lon):null;const f=field(s,k,ti);return f.cos?cosVal(f,lat,lon):f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon)}
+function valAt(s,k,ti,lat,lon){if(AG[s])return agVal(s,lat,lon,ti);if(OBS[s])return (s==='ot'?k==='t':k==='w')?obsVal(lat,lon):null;const f=field(s,k,ti);return f.cos?cosVal(f,lat,lon):f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon)}
 function imsAlpha(f,lat,lon){const d=fineVal(f,lat,lon,f.dist);if(d==null)return 0;return d<30?1:d>55?0:1-(d-30)/25}
 
 /* ---------- drawing ---------- */
@@ -388,8 +389,8 @@ function draw(){if(!TL||W<2||H<2)return;cx.setTransform(DPR,0,0,DPR,0,0);cx.fill
  if(s==='rad'){const im=RAD.img[D.times[st.ti]];if(im){const[a0,b0]=toS(RB[0][0],RB[1][1]),[a1,b1]=toS(RB[1][0],RB[0][1]);cx.globalAlpha=.9;cx.imageSmoothingEnabled=false;cx.drawImage(im,a0,b0,a1-a0,b1-b0);cx.imageSmoothingEnabled=true;cx.globalAlpha=1}}
  if(sat)tiles('ref');
  outline();
- if(k==='w'&&!spr&&s!=='avg')arrows(s);
- if(OBS[s])obsDots();else labels();marker();blueDots();flowSync()}
+ if(k==='w'&&!spr&&s!=='avg'&&!AG[s])arrows(s);
+ if(OBS[s])obsDots();else if(AG[s])agDots();else labels();marker();blueDots();flowSync()}
 /* blue dots (owner, 2026-12-15): Nir Yitzhak and Sde Boker */
 /* blue dots with names; a tap near one jumps to it (SNAP) */
 /* moving wind lines like Windy (owner, 2026-12-17: "an animation with colours and arrows, similar to windy.com"), only for "Wind hourly":
@@ -417,6 +418,9 @@ function setFS(on){document.body.classList.toggle('fs',on);const b=$('#fsBtn');b
  try{const d=document,el=d.documentElement;if(on&&!d.fullscreenElement&&el.requestFullscreen)el.requestFullscreen().catch(()=>{});if(!on&&d.fullscreenElement&&d.exitFullscreen)d.exitFullscreen().catch(()=>{})}catch(e){}}
 setFS(false);$('#fsBtn').onclick=()=>setFS(!document.body.classList.contains('fs'));
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('fs'))setFS(false)});
+/* Agro forecast keys (declared early: picOK and field use them from the first draw; the code is beside loadLive) */
+const AGU='https://f0to4m65wf.execute-api.eu-north-1.amazonaws.com/Forecast/virtual_stations/',AG={agp:'tp_custom',agt:'t2m_custom',agw:'WindSpeed_custom'},AGE={agp:'p',agt:'t',agw:'w'};
+let AGON=false,AGL=null;const AGM={},AGS={},AGB={};
 /* stations chosen by hand for a blue point (2026-12-21): Yagur = temperature, humidity, wind from Haifa Airport (223, 5 m, same valley); rain from the Kefar Hasidim gauge (680, 1.6 km, rain only) */
 const PLOBS={Yagur:{tw:'223',rain:'680'}};
 const BLUE=[[31.2372,34.3567,'Nir Yitzhak'],[30.8745,34.7865,'Sde Boker'],[32.7429,35.0781,'Yagur']],SNAP=BLUE;
@@ -459,7 +463,7 @@ function panel(){const k=st.v,vd=VARS[k],p=st.pt;$('#pacc').innerHTML='';$('#pna
  $('#pfind').innerHTML='';
  chart(all)}
 /* PS() = the sources shown in the panel and graph for the current element */
-const PS=()=>st.v==='w'?[st.s]:st.v==='p'?D.axis==='h1'?H1K.filter(picOK):['icn','cos','ecm',...H1K].filter(picOK).concat(picOK('cmb')?['cmb']:[]):ELS[st.v].filter(picOK);
+const PS=()=>AG[st.s]?[st.s]:st.v==='w'?[st.s]:st.v==='p'?D.axis==='h1'?H1K.filter(picOK):['icn','cos','ecm',...H1K].filter(picOK).concat(picOK('cmb')?['cmb']:[]):ELS[st.v].filter(picOK);
 const sum=a=>a.reduce((s,v)=>s+(v||0),0);
 /* the week at this place (redrawn 2026-12-16, owner: "make the graph at the bottom look better"): day bands, soft grid, unit, rounded grouped rain bars, smooth lines with a soft fill, a marker at the chosen time with each value, legend */
 function chart(all){const svg=$('#chart'),w=svg.clientWidth||320,h=230,m={l:30,r:10,t:22,b:24},iw=w-m.l-m.r,ih=h-m.t-m.b,k=st.v,n=D.times.length,S0=PS();
@@ -483,11 +487,11 @@ function chart(all){const svg=$('#chart'),w=svg.clientWidth||320,h=230,m={l:30,r
 function niceStep(x){const p=10**Math.floor(Math.log10(x)),f=x/p;return(f<1.5?1:f<3?2:f<7?5:10)*p}
 
 /* ---------- controls ---------- */
-const picOK=k=>H1[k]?!!(D&&D[H1[k]]&&st.v==='p'):k==='gst'?!!(D&&D.gust&&st.v==='w'):k==='wnd'?!!(D&&D.gust&&D.gust.ws&&st.v==='w'):k==='obs'?!!(D&&GO&&GO.obs&&GO.obs.length&&st.v==='w'):k==='ot'?!!(D&&LV&&LV.obs&&st.v==='t'):k==='ow'?!!(D&&LV&&LV.obs&&st.v==='w'):AIK[k]?!!(D&&D.ai&&AIK[k]===st.v):!!(D&&st.v==='p'&&(k==='rad'?RAD.t.length:k==='cmb'?D.cosmo&&D.iconil:D[PIC[k]]));
+const picOK=k=>AG[k]?!!(D&&AGON&&AGE[k]===st.v):H1[k]?!!(D&&D[H1[k]]&&st.v==='p'):k==='gst'?!!(D&&D.gust&&st.v==='w'):k==='wnd'?!!(D&&D.gust&&D.gust.ws&&st.v==='w'):k==='obs'?!!(D&&GO&&GO.obs&&GO.obs.length&&st.v==='w'):k==='ot'?!!(D&&LV&&LV.obs&&st.v==='t'):k==='ow'?!!(D&&LV&&LV.obs&&st.v==='w'):AIK[k]?!!(D&&D.ai&&AIK[k]===st.v):!!(D&&st.v==='p'&&(k==='rad'?RAD.t.length:k==='cmb'?D.cosmo&&D.iconil:D[PIC[k]]));
 function srcs(){return SRC.filter(([k])=>ELS[st.v].includes(k)&&picOK(k))}
 /* Radar is a top tab beside Wind (owner, 2026-12-16), not a rain source; shown only when the IMS radar pictures load (website) */
 /* segs() draws the top tabs and the source boxes and keeps st.s valid for the element */
-function segs(){st.h3=st.v==='p';const rdOn=st.s==='rad'&&st.v==='p'&&RAD.t.length;if(st.s==='rad'&&!rdOn)st.s='';if(!rdOn&&!srcs().some(x=>x[0]===st.s)){const L=srcs().map(x=>x[0]);st.s=L.includes('cmb')?'cmb':L[0]||ELS[st.v][0]}$('#segV').innerHTML=Object.entries(VARS).map(([k,v])=>'<button data-v="'+k+'" aria-pressed="'+(st.v===k&&!rdOn)+'">'+(k==='p'&&st.h3?(H1[st.s]?'Rain, 1 h':'Rain, 3 h'):v.n)+'</button>').join('')+(RAD.t.length||SITE?'<button data-v="rad" aria-pressed="'+!!rdOn+'">Radar</button>':'');$('#segS').hidden=!!rdOn;
+function segs(){st.h3=st.v==='p';const rdOn=st.s==='rad'&&st.v==='p'&&RAD.t.length;if(st.s==='rad'&&!rdOn)st.s='';if(!rdOn&&!srcs().some(x=>x[0]===st.s)){const L=srcs().map(x=>x[0]);st.s=L.includes('cmb')?'cmb':L[0]||ELS[st.v][0]}$('#segV').innerHTML=Object.entries(VARS).map(([k,v])=>'<button data-v="'+k+'" aria-pressed="'+(st.v===k&&!rdOn)+'">'+(k==='p'&&st.h3?(H1[st.s]||AG[st.s]?'Rain, 1 h':'Rain, 3 h'):v.n)+'</button>').join('')+(RAD.t.length||SITE?'<button data-v="rad" aria-pressed="'+!!rdOn+'">Radar</button>':'');$('#segS').hidden=!!rdOn;
  {const th=$('#th');if(th)th.hidden=true}
  $('#segS').innerHTML=srcs().map(([k,n])=>'<button data-s="'+k+'" aria-pressed="'+(st.s===k)+'"><span class="lg">'+n+'</span><span class="sh">'+SH[k]+'</span></button>').join('')}
 function vleg(t,cols,labs){$('#leg').classList.add('vert');$('#leg').innerHTML='<div class="vt">'+t+'</div>'+cols.map((c,i)=>'<div class="vr"><i style="background:'+c+'"></i><span>'+(cols.length>10&&i%2?'':labs[i])+'</span></div>').reverse().join('')}
@@ -504,7 +508,7 @@ function legend(){$('#leg').classList.remove('vert');if(st.s==='wnd'){const V=[0
 /* rain on the calendar day of the chosen time, 00:00 to 24:00 (owner, 2026-12-16: "accumulated 24 h - always 24 h by date, 0:00 to 23:59"): the 3-hour windows whose end falls after 00:00 and up to 24:00 of that date (a time is the END of its window). Returns {v, a, b}: a / b = hours covered when the data does not span the whole day (past hours, or the model ends), else null */
 /* see the comment above: accumulated rain on the calendar day */
 /* RH() = hours in one rain step on the current axis (1 ICON-EU, 3 IMS models) */
-const RH=()=>D&&D.axis==='h1'?1:D&&D.axis==='h3'?3:6;
+const RH=()=>D&&(D.axis==='h1'||D.axis==='ag')?1:D&&D.axis==='h3'?3:6;
 function dayAcc(s,ti){const d=tDate(D.times[ti]),D0=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(),D1=D0+864e5,W=RH()*3600e3;let v=0,cov=0,lo=null,hi=null;
  /* each 3-hour window counts by the share of it inside 00:00-24:00 (the IMS windows end at 02, 05 ... 23 Israel time, so one straddles each midnight) */
  D.times.forEach((t,i)=>{const e=tDate(t).getTime(),a=Math.max(D0,e-W),b=Math.min(D1,e);if(b<=a)return;const x=ptVal(s,'p',i);if(x==null)return;v+=x*(b-a)/W;cov+=b-a;if(lo==null||a<lo)lo=a;if(hi==null||b>hi)hi=b});
@@ -540,9 +544,10 @@ $('#tprev').onclick=()=>{if(D)setT(st.ti-1)};$('#tnext').onclick=()=>{if(D)setT(
 $('#lay').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.lay=b.dataset.l;if(TL)loadLayer(TL,st.lay==='osm'?'cyc':'img');$('#lay').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));attr();draw();save()};
 function save(){try{localStorage.setItem('fcmap-v1',JSON.stringify({v:st.v,s:st.s,op:st.op,lay:st.lay}))}catch(e){}}
 /* the time axis follows the view: 6-hour steps, 3-hour steps (COSMO-IL, ICON-IL, Combined) or the radar pictures of the last 2 hours */
-function axisFix(){if(!D)return;const want=st.s==='rad'&&RAD.t.length?'rad':st.v==='p'?(H1[st.s]?'h1':'h3'):st.s==='gst'||st.s==='wnd'?'hr':OBS[st.s]?'obs':'day';if(D.axis===want)return;
- const t=D.times[st.ti],was=D.axis;D.times=want==='rad'?RAD.t:want==='h3'?D.T3:want==='h1'?D.T1:want==='hr'?D.TH:want==='obs'?[OB().t]:D.TD;D.axis=want;cache.clear();pvc.clear();let i;
+function axisFix(){if(!D)return;const want=AG[st.s]?'ag':st.s==='rad'&&RAD.t.length?'rad':st.v==='p'?(H1[st.s]?'h1':'h3'):st.s==='gst'||st.s==='wnd'?'hr':OBS[st.s]?'obs':'day';if(D.axis===want)return;
+ const t=D.times[st.ti],was=D.axis;D.times=want==='ag'?D.TA:want==='rad'?RAD.t:want==='h3'?D.T3:want==='h1'?D.T1:want==='hr'?D.TH:want==='obs'?[OB().t]:D.TD;D.axis=want;cache.clear();pvc.clear();let i;
  if(want==='obs'){st.ti=0;return}
+ if(want==='ag'){const n=new Date(Date.now()-3600e3);i=D.times.findIndex(x=>tDate(x)>n);st.ti=i<0?0:i;return}
  /* a time is the END of its step (rain: the 3 hours before it; gusts: the hour before it), so the step running now is the first time after now */
  if(want==='hr'&&was!=='h3'){const n=new Date();i=D.times.findIndex(x=>tDate(x)>n);st.ti=i<0?D.times.length-1:i;return}
  if(want==='day'){const d=(was==='rad'||!t)?dStr(new Date()):t.slice(0,10);i=D.times.findIndex(x=>x.slice(0,10)>=d);st.ti=Math.max(0,i);return}
@@ -560,9 +565,15 @@ function nextT(){const n=D.times.length;for(let s=1;s<=n;s++){const i=(st.ti+s)%
 /* the box at the top left of the map: date and time, the value (rain: mean within 5 km) and, for rain, the day's accumulated 24 h */
 function cmp(d){return ['N','NE','E','SE','S','SW','W','NW'][Math.round(((d%360)+360)%360/45)%8]}
 function boxHTML(d,u){const hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
- let h='<div class="hd">'+esc(DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()])+' <em>·</em> '+(D.axis==='day'?'daily':hm)+'</div>';
+ let h='<div class="hd">'+esc(DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()])+' <em>·</em> '+(D.axis==='day'?'daily':hm)+' <em>·</em> '+esc(st.pt.n)+'</div>';
  const v=st.s==='rad'?null:ptVal(st.s,st.v,st.ti);
+ if(v==null&&AG[st.s]&&agNear(st.pt.lat,st.pt.lon)&&!AGS[AG[st.s]+'|'+agNear(st.pt.lat,st.pt.lon).o.id])return h+'<div class="msg">Loading the Ministry of Agriculture forecast…</div>';
  if(v==null)return h+'<div class="msg">'+esc(tlTxt(u))+'</div>';
+ /* Agro forecast (2026-12-21): every value of the nearest Ministry of Agriculture virtual station at this hour */
+ if(AG[st.s]){const b=agNear(st.pt.lat,st.pt.lon);if(!b)return h+'<div class="msg">No Ministry of Agriculture forecast point within 20 km.</div>';const o=agBox(b.o.id,D.times[st.ti]);if(!o)return h+'<div class="msg">Loading the Ministry of Agriculture forecast…</div>';
+  const C=(v,u,l,c)=>'<div class="sv'+(c||'')+'"><span class="n"><b>'+v+'</b><u>'+u+'</u></span><i>'+l+'</i></div>',N=(x,f)=>x==null?'–':(+x).toFixed(f),ws=agSpd(b.o.id,D.times[st.ti]);
+  h+='<div class="st">'+C(N(o.t2m_custom,1),'°C','temperature')+C(N(o.r2_custom,0),'%','humidity',' h')+C(ws==null?N(o.gust_custom,0):N(ws,0),'km/h',(ws==null?'gust':'wind')+(o.Direction_custom!=null?' from '+cmp(o.Direction_custom):'')+(ws!=null&&o.gust_custom!=null?'<br>gust '+N(o.gust_custom,0):''),' w')+C(N(o.tp_custom,1),'mm','rain 1 h',' r')+'</div>';
+  return h+'<div class="ft"><s style="background:'+COL[st.s]+'"></s>'+esc('Agro forecast · '+b.o.n+' ('+(b.d<1?b.d.toFixed(1):Math.round(b.d))+' km)')+'</div>'}
  /* Online temp / Online wind (2026-12-20): the nearest IMS station's temperature, humidity and wind together */
  if(st.s==='ot'||st.s==='ow'){let a=obsNear(st.pt.lat,st.pt.lon,1)[0],o=a&&a.o;const P=PLOBS[st.pt.n],byId=id=>LV&&LV.obs.find(x=>x.id===id),km=x=>{const cl=Math.cos(st.pt.lat*Math.PI/180);return Math.hypot((x.lat-st.pt.lat)*111.2,(x.lon-st.pt.lon)*111.2*cl)};
   if(P&&byId(P.tw)){o=byId(P.tw);a={o,d:km(o)}}const rs=P&&byId(P.rain)||o,rk=rs&&rs!==o?Math.round(km(rs)):null;const C=(b,u,l,c)=>'<div class="sv'+(c||'')+'"><span class="n"><b>'+b+'</b><u>'+u+'</u></span><i>'+l+'</i></div>';
@@ -623,6 +634,8 @@ function prepPic(){D.times6=D.times;D.axis='6';const all=new Set();
  const h1s=new Set();H1K.forEach(k=>{const G=D[H1[k]];if(G)G.t.forEach(t=>h1s.add(t))});D.T1=[...h1s].sort().filter(t=>tDate(t)>now);
  const nh=new Date(Date.now()-3600e3);D.TH=D.gust?D.gust.t.filter(t=>tDate(t)>nh):[];
  /* the AI days from today on (UTC days, shown as dates) */
+ /* Agro forecast: hourly from 00:00 today, 6 days (hours without data are skipped by play) */
+ {const z=new Date(new Date().setHours(0,0,0,0));D.TA=[...Array(144)].map((_,i)=>{const d=new Date(z.getTime()+i*3600e3);return dStr(d)+' '+String(d.getHours()).padStart(2,'0')+':00:00'})}
  const td=dStr(new Date());D.TD=D.ai?D.ai.t.filter(t=>t.slice(0,10)>=td):[]}
 function dStr(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function setH3(){st.h3=st.v==='p';refresh()}
@@ -631,6 +644,32 @@ function loadGusts(){if(!SITE||!D)return;fetch('../data/gusts.json?nc='+Date.now
 /* IMS stations now (live.json, written every 30 min by the sensor job from the IMS public live page) */
 function loadLive(){if(!SITE||!D)return;fetch('../data/live.json?nc='+Date.now()).then(r=>r.ok?r.json():null).then(g=>{if(!g||!g.obs||!g.obs.length||(LV&&LV.t>=g.t))return;const had=!!LV;LV=g;
  if(st.s==='ot'||st.s==='ow'){D.axis=null;refresh()}else if(!had&&st.v!=='p')segs();else draw()}).catch(()=>{})}
+/* Ministry of Agriculture agrometeorology forecast (2026-12-21, owner: "check https://www.agrometeorology.co.il/VirtualStationsScreen", then "yes"):
+   311 "virtual stations" = model points, hourly, about 5 days ahead, from the Ministry's open API (CORS *, no key), read live by the page
+   (not in data.json; so not in the Claude artifact, which cannot fetch). agp rain mm in the hour, agt temperature, agw wind speed.
+   AGL = the points; AGM = one parameter for all points at one hour (map); AGS = one point's hours (time bar, graph); AGB = all values of one point at one hour (box). */
+const agDH=t=>[t.slice(0,10),t.slice(11,13)];
+/* each request: 15 s limit, one retry (the API sometimes leaves a request hanging) */
+function agGet(u,n){const c=new AbortController(),tm=setTimeout(()=>c.abort(),15e3);return fetch(AGU+u,{signal:c.signal}).then(r=>{clearTimeout(tm);return r.ok?r.json():null}).catch(e=>{clearTimeout(tm);if(n)throw e;return agGet(u,1)})}
+function agStore(key,a){AGM[key]=Array.isArray(a)?a:[];if(!AGL&&AGM[key].length)AGL=AGM[key].map(o=>({id:o._id,n:o.english_name,he:o.hebrew_name,lat:o.lat,lon:o.long,h:o.height}))}
+function agMap(par,t){const key=par+'|'+t;if(key in AGM)return AGM[key];AGM[key]=null;const[d,h]=agDH(t);agGet('get_virtual_stations_hour_data_on_param?date='+d+'&hour='+h+':00&parameter='+par).then(a=>{agStore(key,a);if(AG[st.s])draw()}).catch(()=>{delete AGM[key]});return null}
+function agNear(lat,lon){if(!AGL)return null;const cl=Math.cos(lat*Math.PI/180);let b=null;for(const o of AGL){const d=Math.hypot((o.lat-lat)*111.2,(o.lon-lon)*111.2*cl);if(!b||d<b.d)b={o,d}}return b&&b.d<=20?b:null}
+function agSer(par,id){const key=par+'|'+id;if(key in AGS)return AGS[key];AGS[key]=null;const z=new Date(),P=[];
+ for(let i=0;i<6;i++){const d=dStr(new Date(z.getFullYear(),z.getMonth(),z.getDate()+i));P.push(agGet('get_station_daily_data?date='+d+'&virtualStationID='+id+'&parameter='+par).then(a=>(a||[]).map(x=>[d+' '+String(x.hour).padStart(2,'0')+':00:00',x.value])).catch(()=>[]))}
+ Promise.all(P).then(L=>{const m={};L.flat().forEach(([t,v])=>{if(v!=null)m[t]=v});AGS[key]=m;pvc.clear();cache.clear();if(AG[st.s]){renderTL();setT(st.ti)}});return null}
+function agPt(s,ti){const b=agNear(st.pt.lat,st.pt.lon);if(!b)return null;const m=agSer(AG[s],b.o.id);if(!m)return null;const v=m[D.times[ti]];return v==null?null:v}
+function agSpd(id,t){const m=AGS['WindSpeed_custom|'+id];return m?m[t]??null:(agSer('WindSpeed_custom',id),null)}
+function agVal(s,lat,lon,ti){const a=agMap(AG[s],D.times[ti]);if(!a||!a.length)return null;const cl=Math.cos(lat*Math.PI/180);let b=null,bd=1e9;for(const o of a){const d=Math.hypot((o.lat-lat)*111.2,(o.long-lon)*111.2*cl);if(d<bd){bd=d;b=o}}return b&&bd<=20?b.value:null}
+function agBox(id,t){const key=id+'|'+t;if(key in AGB)return AGB[key];AGB[key]=null;const[d,h]=agDH(t);agGet('get_hour_params_for_station?date='+d+'&hour='+h+':00&virtualStationID='+id).then(o=>{AGB[key]=o||{};if(AG[st.s])setT(st.ti)}).catch(()=>{delete AGB[key];setTimeout(()=>{if(AG[st.s])setT(st.ti)},3e3)});return null}
+function agDots(){const t=D.times[st.ti],a=agMap(AG[st.s],t);if(!a)return;const wd=st.s==='agw'?agMap('Direction_custom',t):null,dir={};if(wd)wd.forEach(o=>dir[o._id]=o.value);
+ cx.textAlign='center';cx.textBaseline='middle';a.forEach(o=>{const v=o.value;if(v==null)return;const rain=st.s==='agp';if(rain&&v<.1)return;const[sx,sy]=toS(o.lat,o.long);if(sx<-20||sy<-20||sx>W+20||sy>H+20)return;
+  const c=rain?rainC(v):stepC(st.s==='agt'?'t':'w',v),r=view.k>=.9?7:5;if(!c)return;const dd=dir[o._id];
+  if(dd!=null){const ang=(dd+180)*Math.PI/180,L=r+8;cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1.4;cx.beginPath();cx.moveTo(sx,sy);cx.lineTo(sx+Math.sin(ang)*L,sy-Math.cos(ang)*L);cx.stroke()}
+  cx.fillStyle='rgb('+c.map(Math.round).join(',')+')';cx.strokeStyle='#04121f';cx.lineWidth=1.6;cx.beginPath();cx.arc(sx,sy,r,0,7);cx.fill();cx.stroke();
+  if(view.k>=.7||rain){const tx=rain?v.toFixed(1):Math.round(v)+(st.s==='agt'?'°':'');cx.font='700 10px Inter,sans-serif';cx.lineWidth=3;cx.strokeStyle='rgba(4,12,22,.9)';cx.strokeText(tx,sx,sy-r-7);cx.fillStyle='#fff';cx.fillText(tx,sx,sy-r-7)}
+  if(view.k>=1.6){cx.font='500 10px Inter,sans-serif';cx.lineWidth=3;cx.strokeText(o.english_name,sx,sy+r+8);cx.fillStyle='#cfe3f5';cx.fillText(o.english_name,sx,sy+r+8)}})}
+/* one test call at start: the Agro buttons show only when the Ministry's API answers (not in the Claude artifact) */
+function agInit(){const n=new Date(),t=dStr(n)+' '+String(n.getHours()).padStart(2,'0')+':00:00';agGet('get_virtual_stations_hour_data_on_param?date='+t.slice(0,10)+'&hour='+t.slice(11,13)+':00&parameter=t2m_custom').then(a=>{if(Array.isArray(a)&&a.length){agStore('t2m_custom|'+t,a);AGON=true;if(D)segs()}}).catch(()=>{})}
 setInterval(()=>{if(!document.hidden){loadGusts();loadLive()}},10*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadGusts();loadLive()}});
 /* fast start (owner, 2026-12-18: "make the map and the sat image load faster at opening"): the tile list comes first and only the layer on screen
    is loaded (the other one 3 s later; the unused ref / he tiles not at all), the map is drawn at once in the same frame the data will use,
@@ -651,7 +690,7 @@ Promise.all([tlP,fetch(SITE?'../data/forecast.json':'data.json').then(r=>r.json(
  $('#about').innerHTML=['Rain: COSMO-IL (2.8 km), ECMWF-IL and ICON-IL from the IMS model maps in 3-hour steps to +90 hours (model_maps, precip3hr). IMS publishes them only as pictures; scripts/il_rain_fetch.sh reads every map back into numbers on a 0.025° grid by matching each pixel to the IMS colour steps, so a value is the middle of its step (for example 1–3 mm shows as 2). Area 29.0–34.5° N, 33.0–36.0° E.'+(D.cosmo?' COSMO run '+esc(D.cosmo.run)+'.':'')+(D.ifsil?' ECMWF run '+esc(D.ifsil.run)+'.':'')+(D.iconil?' ICON-IL run '+esc(D.iconil.run)+'.':''),'ICON-EU 1 h: the German weather service (DWD) model ICON-EU, 7 km grid, rain in 1-hour steps (exact amounts, not colour steps), from Open-Meteo at the model\'s own grid points over Israel (29.5–33.4° N; the model stops at 29.5° N, just north of Eilat), to +90 hours, fetched at most twice a day.'+(D.iconeu?' Collected '+esc(D.iconeu.made)+'.':'')+' Also hourly, same way and grid density as each model allows: ECMWF IFS (9 km, read on a 0.1° grid)'+(D.ecmh?', collected '+esc(D.ecmh.made):'')+' and Météo-France ARPEGE (0.1°, about 11 km)'+(D.arpege?', collected '+esc(D.arpege.made):'')+'. No free hourly model over Israel is finer than ICON-EU 7 km; the 2.5-2.8 km IMS models are published only in 3-hour steps. On the 3-hour view it shows as the sum of the three hours, beside the IMS models.','Combined: the average of COSMO-IL and ICON-IL, cell by cell. At the chosen place the rain is the mean of every point within 5 km (10 km for ICON-EU, whose cells are 7 km).','Temperature and wind: the IMS AI forecast (ims.gov.il/he/AIForecast), daily maps of the highest and lowest temperature and the strongest wind for 15 days (UTC days), read the same way by scripts/ims_ai_fetch.sh: temperature in 2 °C steps, wind in the IMS km/h steps.'+(D.ai?' AI run '+esc(D.ai.run)+'.':''),'Wind: two forecasts (owner, 17 Dec 2026; measured gusts taken off the map). Wind forecast = the IMS AI forecast of the strongest wind of each day (km/h, IMS colour steps). Gust forecast = ECMWF IFS 9 km, hourly to +90 h, from Open-Meteo on a 0.15° grid: IMS publishes no gust forecast (not in the AI forecast, the model maps or the place forecast), so this one is not from IMS.','IMS radar (website only): the IMS rain radar picture every 5 minutes for the last 2 hours, loaded live from ims.gov.il; it shows rain now (mm per hour), not a forecast.','Only 1-hour, 3-hour and daily sources are used (owner, 16 Dec 2026): the 6-hour ECMWF IFS, NOAA GFS and IMS place forecasts were taken out.','Data collected '+esc(D.made)+'; the website updates it every 6 hours.','Map: Esri World Imagery and reference layer; street map CyclOSM, data © OpenStreetMap contributors.'].map(s=>'<li>'+s+'</li>').join('');
 
  /* every opening starts on Rain in 3-hour steps, COSMO-IL + ICON-IL combined (owner, 2026-12-15); the map layer choice is still remembered */
- st.ti=ti;st.v='p';st.s=picOK('cmb')?'cmb':'cos';GO=D.gobs&&D.gobs.obs?D.gobs:null;LV=D.live&&D.live.obs?D.live:null;setH3();loadGusts();loadLive()}).catch(e=>{($('#msg')||$('#hsub')).textContent='Could not load the forecast: '+e.message+' '+(e.stack||'').split('\n')[0]});
+ st.ti=ti;st.v='p';st.s=picOK('cmb')?'cmb':'cos';GO=D.gobs&&D.gobs.obs?D.gobs:null;LV=D.live&&D.live.obs?D.live:null;setH3();loadGusts();loadLive();agInit()}).catch(e=>{($('#msg')||$('#hsub')).textContent='Could not load the forecast: '+e.message+' '+(e.stack||'').split('\n')[0]});
 }
 /* ---------- live sky band (owner, 2026-12-18) ----------
    The band under the iPhone clock, which iOS blurs anyway, shows the sky over the farm now:

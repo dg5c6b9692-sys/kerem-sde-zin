@@ -596,11 +596,22 @@ function dataBox(){if(!D)return[[29.05,33.5],[33.95,36.5]];const G=D.ai&&D.ai.ny
 function fitCover(B){const x0=wx(B[0][1]),x1=wx(B[1][1]),y0=wy(B[1][0]),y1=wy(B[0][0]);view.k=Math.max(W/(x1-x0),H/(y1-y0));const cx=wx(35.0),cy=wy(31.4);
  view.x=Math.min(Math.max(cx-W/2/view.k,x0),x1-W/view.k);view.y=Math.min(Math.max(cy-H/2/view.k,y0),y1-H/view.k)}
 function fit(){const DB=dataBox();if(DB)return fitCover(DB);const a=[29.45,34.25],b=[33.35,35.95],x0=wx(a[1]),x1=wx(b[1]),y0=wy(b[0]),y1=wy(a[0]),L=8,R=W<700?54:64,T=12,B=12;view.k=Math.min((W-L-R)/(x1-x0),(H-T-B)/(y1-y0));view.x=(x0+x1)/2-(L+(W-R))/2/view.k;view.y=(y0+y1)/2-(T+(H-B))/2/view.k}
-function zoom(f,sx=W/2,sy=H/2){const nk=Math.max(.025,Math.min(8,view.k*f)),wxp=sx/view.k+view.x,wyp=sy/view.k+view.y;userView=true;view.k=nk;view.x=wxp-sx/nk;view.y=wyp-sy/nk;draw()}
+/* smooth fly to a blue dot (owner, 2026-12-21: "when pressing Sde Boker, Nir Yitzhak and Yagur, zoom in and put them in the centre of the screen, with a smooth zoom"):
+   about 30 km across the map width, 1.6 s; the zoom is eased on a log scale and the centre moves so the dot glides to the middle; any touch, wheel or zoom button stops it */
+let fly=null;
+function flyTo(lat,lon){const k1=Math.max(view.k,Math.min(8,W*.9/(wx(lon+.32)-wx(lon)))),c0=[view.x+W/2/view.k,view.y+H/2/view.k],c1=[wx(lon),wy(lat)],k0=view.k;userView=true;
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){view.k=k1;view.x=c1[0]-W/2/k1;view.y=c1[1]-H/2/k1;draw();return}
+ const T0=performance.now(),DUR=1600,me={};fly=me;const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+ const step=now=>{if(fly!==me)return;const t=Math.min(1,(now-T0)/DUR),e=ease(t),k=k0*Math.pow(k1/k0,e),
+   /* centre on screen: blend so the dot moves on screen in step with the zoom (no drifting off first) */
+   f=k0===k1?e:(1/k0-1/k)/(1/k0-1/k1),cx=c0[0]+(c1[0]-c0[0])*f,cy=c0[1]+(c1[1]-c0[1])*f;
+  view.k=k;view.x=cx-W/2/k;view.y=cy-H/2/k;draw();if(t<1)requestAnimationFrame(step);else fly=null};
+ requestAnimationFrame(step)}
+function zoom(f,sx=W/2,sy=H/2){fly=null;const nk=Math.max(.025,Math.min(8,view.k*f)),wxp=sx/view.k+view.x,wyp=sy/view.k+view.y;userView=true;view.k=nk;view.x=wxp-sx/nk;view.y=wyp-sy/nk;draw()}
 $('#zin').onclick=()=>zoom(1.5);$('#zout').onclick=()=>zoom(1/1.5);$('#zfit').onclick=()=>{fit();userView=false;draw()};
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.offsetX,e.offsetY)},{passive:false});
 const ptrs=new Map();let drag=null,moved=false,pinch=null;
-cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}ptrs.set(e.pointerId,[e.offsetX,e.offsetY]);moved=false;if(ptrs.size===1)drag={x:e.offsetX,y:e.offsetY,vx:view.x,vy:view.y};else{const p=[...ptrs.values()];pinch={d:Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),k:view.k};drag=null}});
+cv.addEventListener('pointerdown',e=>{fly=null;try{cv.setPointerCapture(e.pointerId)}catch(_){}ptrs.set(e.pointerId,[e.offsetX,e.offsetY]);moved=false;if(ptrs.size===1)drag={x:e.offsetX,y:e.offsetY,vx:view.x,vy:view.y};else{const p=[...ptrs.values()];pinch={d:Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),k:view.k};drag=null}});
 cv.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,[e.offsetX,e.offsetY]);
  if(pinch&&ptrs.size===2){const p=[...ptrs.values()],d=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);zoom(pinch.k*d/pinch.d/view.k,(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2);moved=true;return}
  if(drag){const dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;if(Math.abs(dx)+Math.abs(dy)>(e.pointerType==='touch'?12:4))moved=true;if(moved){userView=true;view.x=drag.vx-dx/view.k;view.y=drag.vy-dy/view.k;draw()}return}
@@ -609,7 +620,7 @@ cv.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointe
 cv.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(drag&&!moved&&D){const[la,lo]=fromS(e.offsetX,e.offsetY);let nm=la.toFixed(3)+', '+lo.toFixed(3),best=8;D.ims.pts.forEach(p=>{const[sx,sy]=toS(p.lat,p.lon),d=Math.hypot(sx-e.offsetX,sy-e.offsetY);if(d<best){best=d;nm=p.n}});
   /* a tap near the blue dots (Nir Yitzhak, Sde Boker) jumps exactly to that dot (owner, 2026-12-16); 22 px for a finger, 14 for a mouse */
   const sn=SNAP.map(q=>{const[sx,sy]=toS(q[0],q[1]);return{q,d:Math.hypot(sx-e.offsetX,sy-e.offsetY)}}).sort((a,b)=>a.d-b.d)[0];
-  if(sn&&sn.d<=(e.pointerType==='mouse'?14:22))st.pt={lat:sn.q[0],lon:sn.q[1],n:sn.q[2],farm:false};else
+  if(sn&&sn.d<=(e.pointerType==='mouse'?14:22)){st.pt={lat:sn.q[0],lon:sn.q[1],n:sn.q[2],farm:false};flyTo(sn.q[0],sn.q[1])}else
   st.pt={lat:la,lon:lo,n:nm.includes(',')?'Chosen place':nm,farm:false};renderTL();setT(st.ti)}drag=null});
 cv.addEventListener('pointerleave',()=>{$('#tip').style.display='none'});
 function size(){const r=$('#mapw').getBoundingClientRect(),first=!W;DPR=window.devicePixelRatio||1;

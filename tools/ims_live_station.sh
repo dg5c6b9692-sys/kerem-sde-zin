@@ -31,6 +31,7 @@ n=$("$JQ" length "$T/td.json"); [ "$n" -ge 6 ] || { echo "ims_live: only $n read
  | .days = ((.days | map(select(.[0] as $k | $DN[$k] == null))) + $D | sort_by(.[0]))' "$OUT" > "$T/out.json"
 mv "$T/out.json" "$OUT"
 if [ -n "$LIVE_OUT" ] && [ -s "$LIVE_ST" ]; then
+ [ -s "$LIVE_OUT" ] && cp "$LIVE_OUT" "$T/prev.json" || echo "{}" > "$T/prev.json"
  "$JQ" -c --slurpfile st "$LIVE_ST" '
   def num: if . == null or . == "" then null else (tonumber? // null) end;
   [.data.hourly_observations_map | to_entries | sort_by(.key)[] | .key as $t | .value | to_entries[] | {id:.key, t:$t[0:16], v:.value}] as $R
@@ -49,6 +50,31 @@ if [ -n "$LIVE_OUT" ] && [ -s "$LIVE_ST" ]; then
         + ($RN[.[0].id] // {}))) as $O
   | {t:([$O[]|.tt,.lt|select(.!=null)]|max), obs:$O}' "$T/all.json" > "$T/live.json" && mv "$T/live.json" "$LIVE_OUT" \
  && echo "ims_live: $("$JQ" '[.obs[]|select(.ta!=null)]|length' "$LIVE_OUT") stations with temperature, $("$JQ" '[.obs[]|select(.ws!=null)]|length' "$LIVE_OUT") with wind, to $("$JQ" -r .t "$LIVE_OUT") -> $LIVE_OUT"
+# ETo (2026-12-21, owner: "take out the daily ETo from https://ims.gov.il/he/Evaporation including the 3 tables and build a page with graphs"):
+# the IMS page reads https://ims.gov.il/he/agriculture_data (no token, no CORS): 50 stations, daily Penman ETo for 7 past days + today
+# + 2 forecast days, Class A pan for 9, multi-year monthly means of both, forecast verification. Stored in live.json as .eto
+# {made, days, kind, st:[{id,he,n,area,lat,lon,h,avg}], pen, pan:{sid:[values per day]}, norm, npan:{sid:[12 months]}, fc, ob:{sid:{date:v}},
+#  hist:{sid:{date:v}} = every past (analysis) day ever seen, merged from the previous live.json, so the record grows}; on failure the previous .eto is kept.
+ if curl -sf --compressed -m 60 -A "Mozilla/5.0" -o "$T/agri.json" https://ims.gov.il/he/agriculture_data && "$JQ" -e '.data.daily_evaporation.evp_penman|length>10' "$T/agri.json" >/dev/null 2>&1; then
+  "$JQ" -c --slurpfile st "$LIVE_ST" --slurpfile pv "$T/prev.json" --arg made "$(TZ=Asia/Jerusalem date +%Y-%m-%dT%H:%M)" '
+   def num: if . == null or . == "" or . == "-" then null else (tonumber? // null) | if . != null and . < -50 then null else . end end;
+   .data as $d | ($d.days|keys|sort) as $days
+   | ($d.daily_evaporation.evp_penman|map_values(. as $r|[$days[]|$r[.]|num])) as $pen
+   | ([$days[]|select($d.days[.][0]=="analysis")]) as $an
+   | (($pv[0].eto.hist // {}) as $h | reduce ($pen|keys[]) as $k ($h; .[$k] = ((.[$k] // {}) + ([range(0;$days|length) as $i|select($d.days[$days[$i]][0]=="analysis" and $pen[$k][$i]!=null)|{key:$days[$i], value:$pen[$k][$i]}]|from_entries)))) as $hist
+   | {made:$made, today:$d.today, days:$days, kind:($d.days|map_values(.[0])),
+      st:[$d.stations[]|{id:.sid, he:.name, n:($st[0][.sid][0] // .name), area, lat:(.lat|num), lon:(.lon|num), h:(.hight|num), avg:.et_avg_sid}],
+      pen:$pen, pan:($d.daily_evaporation.evp_class_a|map_values(. as $r|[$days[]|$r[.]|num])),
+      hist:$hist}
+   | .norm = ($d.multi_years_evp_penman|map_values(. as $r|[range(1;13)|tostring|$r[.]|num]))
+   | .npan = ($d.multi_years_evp_class_a|map_values(. as $r|[range(1;13)|tostring|$r[.]|num]))
+   | .fc = ($d.forecast_verification.fcst|map_values(map_values(num)))
+   | .ob = ($d.forecast_verification.obs|map_values(map_values(num)))' "$T/agri.json" > "$T/eto.json" \
+  && "$JQ" -c --slurpfile e "$T/eto.json" '.eto = $e[0]' "$LIVE_OUT" > "$T/l2.json" && mv "$T/l2.json" "$LIVE_OUT" \
+  && echo "ims_live: ETo $("$JQ" -r '.eto.days[0]+" to "+.eto.days[-1]+", "+(.eto.st|length|tostring)+" stations, history "+([.eto.hist[]|keys[]]|unique|length|tostring)+" days"' "$LIVE_OUT")"
+ else
+  echo "ims_live: ETo download failed, previous kept"; "$JQ" -c --slurpfile p "$T/prev.json" 'if $p[0].eto then .eto = $p[0].eto else . end' "$LIVE_OUT" > "$T/l2.json" && mv "$T/l2.json" "$LIVE_OUT"
+ fi
 fi
 rm -rf "$T"
 echo "ims_live: station $SID, $n readings, $OUT now to $("$JQ" -r '.hours[-1][0]' "$OUT")"

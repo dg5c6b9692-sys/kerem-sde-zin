@@ -28,13 +28,17 @@ header b{color:var(--ink)}
 /* the model buttons as separate boxes (owner, 2026-12-16) */
 /* the four top tabs (Rain, Temperature, Wind, Radar) as separate boxes, like the model boxes (owner, 2026-12-17) */
 .seg.var{background:none;border:0;padding:0;gap:6px}.seg.var button{border:1px solid var(--line);background:#0e1f35;border-radius:9px;color:var(--ink)}.seg.var button[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#04121f}
+/* Radar tab in its own colour, green (owner, 2026-12-21) */
+.seg.var button[data-v=rad]{border-color:#3ddc84;color:#3ddc84;font-weight:600}.seg.var button[data-v=rad][aria-pressed=true]{background:#3ddc84;border-color:#3ddc84;color:#04121f}
 .seg.src{background:none;border:0;padding:0;gap:6px}.seg.src button{border:1px solid var(--line);background:#0e1f35;border-radius:9px;color:var(--ink);padding:0 12px}.seg.src button[aria-pressed=true]{background:#e9f3fb;border-color:#e9f3fb;color:#04121f}#segS[hidden]{display:none}
 button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .mapw{position:relative;overflow:hidden;background:#06101c;touch-action:none}
 canvas#map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 /* full-screen button (owner, 2026-12-17): top right; full screen = only the map, the date/value box, legend and the play/step/zoom buttons */
 /* full screen button at the top of the map button column, play at the bottom (owner, 2026-12-17) */
-#etoBtn{position:relative!important}#skyBtn,#fsBtn,#etoBtn{position:static;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(14,31,53,.92);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+#etoBtn{position:relative!important}
+/* the earlier / later arrows are out of the map's button column (owner, 2026-12-21); the time bar and the keyboard arrows still step */
+#tprev,#tnext{display:none!important}#skyBtn,#fsBtn,#etoBtn{position:static;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(14,31,53,.92);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
 #fsBtn svg{width:20px;height:20px}
 header{padding-right:calc(64px + env(safe-area-inset-right))}
 body.fs header,body.fs .bar,body.fs aside,body.fs #lay,body.fs #pmini{display:none!important}
@@ -206,7 +210,7 @@ if(SITE&&/\/kerem-sde-zin\/(index\.html)?([?#].*)?$/.test(document.referrer))$("
 /* elements (top tabs; Radar is an extra tab added in segs) and sources: SRC order = button order; ELS = sources per element; SH short names, COL colours, NAME long names */
 const VARS={p:{n:'Rain, 3 h',u:'mm',lo:0,hi:15,sp:8,f:1},t:{n:'Temperature',u:'°C',lo:-4,hi:36,sp:6,f:0},w:{n:'Wind',u:'km/h',lo:0,hi:60,sp:20,f:0}};
 const SRC=[['icn','ICON-IL'],['cos','COSMO-IL'],['ecm','ECMWF-IL'],['ieu','ICON-EU 1 h'],['ehr','ECMWF 9 km 1 h'],['arp','ARPEGE 1 h'],['agp','Agro forecast 1 h (Ministry of Agriculture)'],['cmb','COSMO-IL + ICON-IL'],['rad','IMS radar now'],['ot','Online temp (IMS stations, now)'],['tx','15 days forecast: daily highest (IMS AI)'],['tn','15 days forecast: daily lowest (IMS AI)'],['agt','Agro forecast 1 h (Ministry of Agriculture)'],['ow','Online wind (IMS stations, now)'],['wx','15 days forecast: wind (IMS AI, daily strongest)'],['wnd','Wind hourly (ECMWF, moving)'],['gst','Gust forecast (ECMWF, hourly)'],['agw','Agro forecast 1 h (Ministry of Agriculture)']];
-const ELS={p:['icn','cos','ecm','ieu','ehr','arp','agp','cmb'],t:['ot','tx','tn','agt'],w:['ow','wx','wnd','gst']},AIK={tx:'t',tn:'t',wx:'w'};
+const ELS={p:['icn','cos','ecm','ieu','ehr','arp','agp','cmb'],t:['ot','agt','tx','tn'],w:['ow','wx','wnd','gst']},AIK={tx:'t',tn:'t',wx:'w'};
 const SH={agp:"AgroVR",agt:"AgroVR",agw:"AgroVR",gst:"Gusts",obs:"Measured",ot:"Online temp",ow:"Online wind",tx:"High · 15 days forecast",tn:"Low · 15 days forecast",wx:"15 days forecast",wnd:"Hourly",ims:"IMS",cos:"COSMO-IL",ecm:"ECMWF-IL",icn:"ICON-IL",ieu:"ICON-EU",ehr:"ECMWF 1h",arp:"ARPEGE",cmb:"Combined",rad:"Radar",ifs:"IFS",gfs:"GFS",avg:"Average",spr:"Disagree"};
 const COL={agp:'#9be15d',agt:'#9be15d',agw:'#9be15d',gst:'#ffb347',obs:'#ff5ca8',ot:'#ffd166',ow:'#7ee0ff',tx:'#ff7a5c',tn:'#5cb8ff',wx:'#c7f26a',wnd:'#9ad0ff',ims:'#ff7a1a',cos:'#ffd23f',ecm:'#ff8fd0',icn:'#7be08a',ieu:'#3fd9c9',ehr:'#ffa04d',arp:'#b18cff',cmb:'#f2f2f2',rad:'#5ec8ff',ifs:'#4fb3e8',gfs:'#d9a4ff'};
 const NAME={agp:'Ministry of Agriculture forecast (virtual stations, 1 h)',agt:'Ministry of Agriculture forecast (virtual stations, 1 h)',agw:'Ministry of Agriculture forecast (virtual stations, 1 h)',gst:'ECMWF gust forecast (9 km, hourly)',obs:'IMS measured gusts, strongest of the last hour',ot:'IMS stations, measured temperature now',ow:'IMS stations, measured wind now',tx:'IMS AI daily highest (15 days forecast)',tn:'IMS AI daily lowest (15 days forecast)',wx:'IMS AI wind, daily strongest (15 days forecast)',wnd:'ECMWF wind, hourly (9 km)',ims:'IMS forecast',cos:'COSMO-IL',ecm:'ECMWF-IL',icn:'ICON-IL',ieu:'ICON-EU (DWD 7 km, 1 h)',ehr:'ECMWF IFS (9 km, 1 h)',arp:'ARPEGE (Météo-France 0.1°, 1 h)',cmb:'COSMO-IL + ICON-IL average',rad:'IMS radar',ifs:'ECMWF IFS',gfs:'NOAA GFS'};
@@ -448,7 +452,7 @@ function labels(){const TOPY=56;const k=st.v,shown=[],P=D.ims.pts;cx.font='600 1
   cx.lineWidth=3;cx.strokeStyle='rgba(4,12,22,.85)';cx.strokeText(t,sx,sy-11);cx.fillText(t,sx,sy-11);
   if(view.k>=.9||PRI[p.n]>=3){cx.font='500 10.5px Inter,sans-serif';cx.strokeText(p.n,sx,sy+11);cx.fillStyle='#cfe3f5';cx.fillText(p.n,sx,sy+11);cx.font='600 12px Inter,sans-serif'}}}
 const PRI={'Jerusalem':5,'Tel Aviv - Yafo':5,'Haifa':5,'Beer Sheva':5,'Eilat':5,'Mizpe Ramon':4,'Ben-Gurion’s Tomb':4,'Tiberias':4,'Zefat':4,'Dimona':3,'Arad':3,'Asheqelon':3,'Nazareth':3,'Hazeva':3,'En Gedi':3,'Qazrin':3,'Nahariya':3,'Kiryat Shmona':3,'Bet Shean':3,'Netivot':2,'Ariel':2,'Avdat':2,'Shivta':2,'Hay-Bar Yotvata':2,'Afula':2,'Netania':2,'Neot Semadar':2,'Ofakim':2};
-function marker(){const[sx,sy]=toS(st.pt.lat,st.pt.lon),[,sy5]=toS(st.pt.lat+AREA_KM/111.32,st.pt.lon),rr=Math.abs(sy-sy5);if(rr>9){cx.save();cx.fillStyle='rgba(255,255,255,.08)';cx.beginPath();cx.arc(sx,sy,rr,0,7);cx.fill();cx.lineWidth=3.5;cx.strokeStyle='rgba(4,18,31,.55)';cx.stroke();cx.setLineDash([7,5]);cx.lineWidth=2;cx.strokeStyle='#fff';cx.stroke();cx.restore()}cx.lineWidth=3;cx.strokeStyle='#04121f';cx.fillStyle=COL.ims;cx.beginPath();cx.arc(sx,sy,7,0,7);cx.stroke();cx.fill();cx.lineWidth=2;cx.strokeStyle='#fff';cx.beginPath();cx.arc(sx,sy,7,0,7);cx.stroke()}
+function marker(){const[sx,sy]=toS(st.pt.lat,st.pt.lon),[,sy5]=toS(st.pt.lat+AREA_KM/111.32,st.pt.lon),rr=Math.abs(sy-sy5);if(rr>9){cx.save();cx.fillStyle='rgba(255,214,10,.10)';cx.beginPath();cx.arc(sx,sy,rr,0,7);cx.fill();cx.lineWidth=3.5;cx.strokeStyle='rgba(4,18,31,.55)';cx.stroke();cx.setLineDash([7,5]);cx.lineWidth=2;/* yellow circle (owner, 2026-12-21) */cx.strokeStyle='#ffd60a';cx.stroke();cx.restore()}cx.lineWidth=3;cx.strokeStyle='#04121f';cx.fillStyle=COL.ims;cx.beginPath();cx.arc(sx,sy,7,0,7);cx.stroke();cx.fill();cx.lineWidth=2;cx.strokeStyle='#fff';cx.beginPath();cx.arc(sx,sy,7,0,7);cx.stroke()}
 
 /* ---------- panel ---------- */
 function series(s,k){return D.times.map((_,ti)=>ptVal(s,k,ti))}
@@ -497,7 +501,8 @@ function niceStep(x){const p=10**Math.floor(Math.log10(x)),f=x/p;return(f<1.5?1:
 
 /* ---------- controls ---------- */
 const picOK=k=>AG[k]?!!(D&&AGON&&AGE[k]===st.v):H1[k]?!!(D&&D[H1[k]]&&st.v==='p'):k==='gst'?!!(D&&D.gust&&st.v==='w'):k==='wnd'?!!(D&&D.gust&&D.gust.ws&&st.v==='w'):k==='obs'?!!(D&&GO&&GO.obs&&GO.obs.length&&st.v==='w'):k==='ot'?!!(D&&LV&&LV.obs&&st.v==='t'):k==='ow'?!!(D&&LV&&LV.obs&&st.v==='w'):AIK[k]?!!(D&&D.ai&&AIK[k]===st.v):!!(D&&st.v==='p'&&(k==='rad'?RAD.t.length:k==='cmb'?D.cosmo&&D.iconil:D[PIC[k]]));
-function srcs(){return SRC.filter(([k])=>ELS[st.v].includes(k)&&picOK(k))}
+/* buttons in the order of ELS (owner, 2026-12-21: AgroVR second on Temp, after Online temp) */
+function srcs(){return ELS[st.v].map(k=>SRC.find(([j])=>j===k)).filter(e=>e&&picOK(e[0]))}
 /* Radar is a top tab beside Wind (owner, 2026-12-16), not a rain source; shown only when the IMS radar pictures load (website) */
 /* segs() draws the top tabs and the source boxes and keeps st.s valid for the element */
 function segs(){st.h3=st.v==='p';const rdOn=st.s==='rad'&&st.v==='p'&&RAD.t.length;if(st.s==='rad'&&!rdOn)st.s='';if(!rdOn&&!srcs().some(x=>x[0]===st.s)){const L=srcs().map(x=>x[0]);st.s=L.includes('cmb')?'cmb':L[0]||ELS[st.v][0]}$('#segV').innerHTML=Object.entries(VARS).map(([k,v])=>'<button data-v="'+k+'" aria-pressed="'+(st.v===k&&!rdOn)+'">'+(k==='p'?'Rain':k==='t'?'Temp':v.n)+'</button>').join('')+(RAD.t.length||SITE?'<button data-v="rad" aria-pressed="'+!!rdOn+'">Radar</button>':'')+'<button data-v="eto" aria-pressed="false">ETo</button>';$('#segS').hidden=!!rdOn;

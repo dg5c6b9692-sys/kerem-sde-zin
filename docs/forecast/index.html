@@ -341,10 +341,12 @@ function ov(o,s){s=s||st.s;return s==='ot'?o.ta:s==='og'?o.tg:s==='ow'?o.ws:o.g}
 function obsNear(lat,lon,n){const G=OB();if(!G)return[];const cl=Math.cos(lat*Math.PI/180);return G.obs.filter(o=>ov(o)!=null).map(o=>({o,d:Math.hypot((o.lat-lat)*111.2,(o.lon-lon)*111.2*cl)})).sort((a,b)=>a.d-b.d).slice(0,n)}
 /* nearest station within 30 km (ground temp: 70 km, its ~30 stations are sparse in the south) */
 function obsVal(lat,lon){const a=obsNear(lat,lon,1)[0];return a&&a.d<=(st.s==='og'?70:30)?ov(a.o):null}
+/* station dots (owner, 2026-12-21: "make the dots of the stations smaller, leaving the main 4 regular"): a station within 4 km of a named blue point keeps the full size, the rest are small */
+function mainSt(lat,lon){const cl=Math.cos(lat*Math.PI/180);return BLUE.some(b=>Math.hypot((b[0]-lat)*111.2,(b[1]-lon)*111.2*cl)<4)}
 function obsDots(){const G=OB();if(!G)return;cx.textAlign='center';cx.textBaseline='middle';G.obs.forEach(o=>{const v=ov(o);if(v==null)return;const[sx,sy]=toS(o.lat,o.lon);if(sx<-20||sy<-20||sx>W+20||sy>H+20)return;const dir=st.s==='ow'?o.wd:o.gd,tx=TMP(st.s)?Math.round(v)+'°':v;
- const c=stepC(TMP(st.s)?'t':'w',v),r=view.k>=.9?9:7;if(dir!=null&&!TMP(st.s)){const a=(dir+180)*Math.PI/180,L=r+9;cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1.6;cx.beginPath();cx.moveTo(sx,sy);cx.lineTo(sx+Math.sin(a)*L,sy-Math.cos(a)*L);cx.stroke()}
+ const big=mainSt(o.lat,o.lon),c=stepC(TMP(st.s)?'t':'w',v),r=big?(view.k>=.9?9:7):(view.k>=.9?5:4);if(dir!=null&&!TMP(st.s)){const a=(dir+180)*Math.PI/180,L=r+9;cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1.6;cx.beginPath();cx.moveTo(sx,sy);cx.lineTo(sx+Math.sin(a)*L,sy-Math.cos(a)*L);cx.stroke()}
  cx.fillStyle='rgb('+c.map(Math.round).join(',')+')';cx.strokeStyle='#04121f';cx.lineWidth=2;cx.beginPath();cx.arc(sx,sy,r,0,7);cx.fill();cx.stroke();
- cx.font='700 '+(r>7?11:10)+'px Inter,sans-serif';cx.lineWidth=3;cx.strokeStyle='rgba(4,12,22,.9)';cx.strokeText(tx,sx,sy-r-8);cx.fillStyle='#fff';cx.fillText(tx,sx,sy-r-8);
+ cx.font='700 '+(big?(r>7?11:10):9)+'px Inter,sans-serif';cx.lineWidth=3;cx.strokeStyle='rgba(4,12,22,.9)';cx.strokeText(tx,sx,sy-r-(big?8:6));cx.fillStyle='#fff';cx.fillText(tx,sx,sy-r-(big?8:6));
  if(view.k>=1.4){cx.font='500 10px Inter,sans-serif';cx.strokeText(o.n,sx,sy+r+9);cx.fillStyle='#cfe3f5';cx.fillText(o.n,sx,sy+r+9)}})}
 function valAt(s,k,ti,lat,lon){if(AG[s])return agVal(s,lat,lon,ti);if(OBS[s])return (TMP(s)?k==='t':k==='w')?obsVal(lat,lon):null;const f=field(s,k,ti);return f.cos?cosVal(f,lat,lon):f.fine?fineVal(f,lat,lon,f.fine):mVal(f,lat,lon)}
 function imsAlpha(f,lat,lon){const d=fineVal(f,lat,lon,f.dist);if(d==null)return 0;return d<30?1:d>55?0:1-(d-30)/25}
@@ -710,7 +712,7 @@ function agVal(s,lat,lon,ti){const a=agMap(AG[s],D.times[ti]);if(!a||!a.length)r
 function agBox(id,t){const key=id+'|'+t;if(key in AGB)return AGB[key];AGB[key]=null;const[d,h]=agDH(t);agGet('get_hour_params_for_station?date='+d+'&hour='+h+':00&virtualStationID='+id).then(o=>{AGB[key]=o||{};if(AG[st.s])setT(st.ti)}).catch(()=>{delete AGB[key];setTimeout(()=>{if(AG[st.s])setT(st.ti)},3e3)});return null}
 function agDots(){const t=D.times[st.ti],a=agMap(AG[st.s],t);if(!a)return;const wd=st.s==='agw'?agMap('Direction_custom',t):null,dir={};if(wd)wd.forEach(o=>dir[o._id]=o.value);
  cx.textAlign='center';cx.textBaseline='middle';a.forEach(o=>{const v=o.value;if(v==null)return;const rain=st.s==='agp';if(rain&&v<.1)return;const[sx,sy]=toS(o.lat,o.long);if(sx<-20||sy<-20||sx>W+20||sy>H+20)return;
-  const c=rain?rainC(v):stepC(st.s==='agt'?'t':'w',v),r=view.k>=.9?7:5;if(!c)return;const dd=dir[o._id];
+  const big=mainSt(o.lat,o.long),c=rain?rainC(v):stepC(st.s==='agt'?'t':'w',v),r=big?(view.k>=.9?7:5):(view.k>=.9?4:3);if(!c)return;const dd=dir[o._id];
   if(dd!=null){const ang=(dd+180)*Math.PI/180,L=r+8;cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1.4;cx.beginPath();cx.moveTo(sx,sy);cx.lineTo(sx+Math.sin(ang)*L,sy-Math.cos(ang)*L);cx.stroke()}
   cx.fillStyle='rgb('+c.map(Math.round).join(',')+')';cx.strokeStyle='#04121f';cx.lineWidth=1.6;cx.beginPath();cx.arc(sx,sy,r,0,7);cx.fill();cx.stroke();
   if(view.k>=.7||rain){const tx=rain?v.toFixed(1):Math.round(v)+(st.s==='agt'?'°':'');cx.font='700 10px Inter,sans-serif';cx.lineWidth=3;cx.strokeStyle='rgba(4,12,22,.9)';cx.strokeText(tx,sx,sy-r-7);cx.fillStyle='#fff';cx.fillText(tx,sx,sy-r-7)}

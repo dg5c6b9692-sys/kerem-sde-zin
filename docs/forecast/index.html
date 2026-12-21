@@ -86,7 +86,7 @@ canvas#flow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none
 /* top-left box (owner, 2026-12-16: "1. date and time 2. mm mean within 5 km 3. accumulated 24 h 4. design it in a better way") */
 #tlab{position:absolute;top:10px;left:10px;max-width:calc(100% - 150px);background:rgba(8,16,28,.86);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:6px 9px 6px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none;font-family:Outfit,sans-serif;min-width:0}#tlab:empty{display:none}
 #tlab .hd{font:700 13px/1.15 Outfit,sans-serif;letter-spacing:.2px;white-space:nowrap}#tlab .hd em{font-style:normal;color:var(--mute);font-weight:500}
-#tlab .st{display:flex;gap:0;margin-top:4px}#tlab .sv{display:flex;flex-direction:column;padding-right:10px}#tlab .sv+.sv{padding-left:10px;padding-right:0;border-left:1px solid rgba(255,255,255,.16)}#tlab .sv+.sv+.sv{padding-left:10px}#tlab .sv.h+.sv{padding-right:0}#tlab .sv.h{padding-right:10px}#tlab .sv.h b{color:#8fd3ff}#tlab .sv.w b{color:#b7f0c8}
+#tlab .st{display:flex;gap:0;margin-top:4px}#tlab .sv{display:flex;flex-direction:column;padding-right:10px}#tlab .sv+.sv{padding-left:10px;padding-right:0;border-left:1px solid rgba(255,255,255,.16)}#tlab .sv+.sv+.sv{padding-left:10px}#tlab .sv.h+.sv{padding-right:0}#tlab .sv.h{padding-right:10px}#tlab .sv.h b{color:#8fd3ff}#tlab .sv.w b{color:#b7f0c8}#tlab .sv.r b{color:#7fb2ff}#tlab:has(.sv.r){max-width:calc(100% - 120px)}#tlab .st:has(.sv.r) .sv{padding-left:6px;padding-right:6px}#tlab .st:has(.sv.r) .sv:first-child{padding-left:0}#tlab .st:has(.sv.r) .sv:last-child{padding-right:0}#tlab .sv.w+.sv{padding-left:10px}#tlab .sv.w{padding-right:10px}#tlab .sv:last-child{padding-right:0}
 #tlab .sv .n{white-space:nowrap;line-height:1}#tlab .sv b{font:700 21px/1 Outfit,sans-serif;color:#fff}#tlab .sv u{text-decoration:none;font:600 11px Outfit,sans-serif;color:var(--mute);margin-left:3px}#tlab .sv.a b{color:#8fd0ff}
 #tlab .sv i{font:500 10px/1.2 Inter,sans-serif;color:var(--mute);font-style:normal;margin-top:2px;white-space:nowrap}
 #tlab .ft{display:flex;align-items:center;gap:5px;margin-top:5px;padding-top:4px;border-top:1px solid rgba(255,255,255,.12);font:500 10px/1.3 Inter,sans-serif;color:#cfe3f5;max-width:190px}#tlab .ft s{flex:0 0 7px;height:7px;border-radius:50%;text-decoration:none}
@@ -417,6 +417,8 @@ function setFS(on){document.body.classList.toggle('fs',on);const b=$('#fsBtn');b
  try{const d=document,el=d.documentElement;if(on&&!d.fullscreenElement&&el.requestFullscreen)el.requestFullscreen().catch(()=>{});if(!on&&d.fullscreenElement&&d.exitFullscreen)d.exitFullscreen().catch(()=>{})}catch(e){}}
 setFS(false);$('#fsBtn').onclick=()=>setFS(!document.body.classList.contains('fs'));
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('fs'))setFS(false)});
+/* stations chosen by hand for a blue point (2026-12-21): Yagur = temperature, humidity, wind from Haifa Airport (223, 5 m, same valley); rain from the Kefar Hasidim gauge (680, 1.6 km, rain only) */
+const PLOBS={Yagur:{tw:'223',rain:'680'}};
 const BLUE=[[31.2372,34.3567,'Nir Yitzhak'],[30.8745,34.7865,'Sde Boker'],[32.7429,35.0781,'Yagur']],SNAP=BLUE;
 function blueDots(){cx.textAlign='left';cx.textBaseline='middle';cx.font='600 12px Inter,sans-serif';BLUE.forEach(([la,lo,n])=>{const[sx,sy]=toS(la,lo);if(sx<-20||sy<-20||sx>W+20||sy>H+20)return;
  cx.lineWidth=2.5;cx.strokeStyle='#fff';cx.fillStyle='#1e6bff';cx.beginPath();cx.arc(sx,sy,5,0,7);cx.fill();cx.stroke();
@@ -562,9 +564,10 @@ function boxHTML(d,u){const hm=String(d.getHours()).padStart(2,'0')+':'+String(d
  const v=st.s==='rad'?null:ptVal(st.s,st.v,st.ti);
  if(v==null)return h+'<div class="msg">'+esc(tlTxt(u))+'</div>';
  /* Online temp / Online wind (2026-12-20): the nearest IMS station's temperature, humidity and wind together */
- if(st.s==='ot'||st.s==='ow'){const a=obsNear(st.pt.lat,st.pt.lon,1)[0],o=a&&a.o;const C=(b,u,l,c)=>'<div class="sv'+(c||'')+'"><span class="n"><b>'+b+'</b><u>'+u+'</u></span><i>'+l+'</i></div>';
-  h+='<div class="st">'+C(o.ta!=null?o.ta.toFixed(1):'–','°C','temperature')+C(o.rh!=null?o.rh:'–','%','humidity',' h')+C(o.ws!=null?o.ws:'–','km/h','wind'+(o.wd!=null?' from '+cmp(o.wd):'')+(o.g!=null?'<br>gust '+o.g:''),' w')+'</div>';
-  return h+'<div class="ft"><s style="background:'+COL[st.s]+'"></s>'+esc('IMS '+o.n+' ('+Math.round(a.d)+' km) · '+(st.s==='ot'?o.tt:o.lt).slice(11,16))+'</div>'}
+ if(st.s==='ot'||st.s==='ow'){let a=obsNear(st.pt.lat,st.pt.lon,1)[0],o=a&&a.o;const P=PLOBS[st.pt.n],byId=id=>LV&&LV.obs.find(x=>x.id===id),km=x=>{const cl=Math.cos(st.pt.lat*Math.PI/180);return Math.hypot((x.lat-st.pt.lat)*111.2,(x.lon-st.pt.lon)*111.2*cl)};
+  if(P&&byId(P.tw)){o=byId(P.tw);a={o,d:km(o)}}const rs=P&&byId(P.rain)||o,rk=rs&&rs!==o?Math.round(km(rs)):null;const C=(b,u,l,c)=>'<div class="sv'+(c||'')+'"><span class="n"><b>'+b+'</b><u>'+u+'</u></span><i>'+l+'</i></div>';
+  h+='<div class="st">'+C(o.ta!=null?o.ta.toFixed(1):'–','°C','temperature')+C(o.rh!=null?o.rh:'–','%','humidity',' h')+C(o.ws!=null?o.ws:'–','km/h','wind'+(o.wd!=null?' from '+cmp(o.wd):'')+(o.g!=null?'<br>gust '+o.g:''),' w')+(rs&&rs.r24!=null?C(rs.r24,'mm','rain 24 h'+(rs.r1?'<br>last hour '+rs.r1:''),' r'):'')+'</div>';
+  return h+'<div class="ft"><s style="background:'+COL[st.s]+'"></s>'+esc('IMS '+o.n+' ('+Math.round(a.d)+' km) · '+(st.s==='ot'?o.tt:o.lt).slice(11,16))+(rk!=null?'<br>rain: IMS '+esc(rs.n)+' ('+rk+' km)':'')+'</div>'}
  const rain=st.v==='p',ar=rain&&st.s!=='ims';
  const lab=st.s==='obs'?'measured gust, last hour':st.s==='ot'?'measured now':st.s==='ow'?'wind now':st.s==='gst'?'gust':st.s==='wnd'?'wind':st.s==='wx'?'strongest wind of the day':st.s==='tx'?'highest of the day':st.s==='tn'?'lowest of the day':AIK[st.s]?SH[st.s].toLowerCase():VARS[st.v].n.toLowerCase();
  h+='<div class="st"><div class="sv"><span class="n"><b>'+fmt(v,st.v)+'</b><u>'+esc(u.trim())+'</u></span><i>'+(rain?'rain in '+RH()+' h':esc(lab))+(ar?'<br>within '+AREA_KM+' km':'')+'</i></div>';

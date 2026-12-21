@@ -377,7 +377,9 @@ function outline(){cx.lineJoin='round';const P=()=>{cx.beginPath();BORD.forEach(
 function draw(){if(!TL||W<2||H<2)return;cx.setTransform(DPR,0,0,DPR,0,0);cx.fillStyle='#06101c';cx.fillRect(0,0,W,H);
  const sat=st.lay==='sat';
  /* Map: the light OSM map everywhere, and over Israel the Israel Hiking Map Hebrew tiles (owner, 2026-12-21: "a more readable map, like israelhiking.osm.org.il"; website only, zoom 7 up; outside Israel they send no picture) */
- if(sat)tiles('img');else{tiles('cyc');if(SITE)tiles('ihm')}
+ if(sat)tiles('img');else{tiles('cyc');if(SITE){
+  /* only inside the country outline: the hiking map's white margins are cut, the world map shows around it (owner, 2026-12-21) */
+  cx.save();cx.beginPath();BORD.forEach(r=>r.forEach((q,n)=>{const[x,y]=toS(q[1],q[0]);n?cx.lineTo(x,y):cx.moveTo(x,y)}));cx.clip();tiles('ihm');cx.restore()}}
  cx.fillStyle=sat?'rgba(4,12,22,.28)':'rgba(4,12,22,.08)';cx.fillRect(0,0,W,H);
  /* fast start (2026-12-18): the map shows as soon as its tiles arrive, before the forecast data */
  if(!D){outline();return}

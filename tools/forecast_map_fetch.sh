@@ -49,7 +49,8 @@ PREV=""; for f in docs/data/forecast.json web/docs/data/forecast.json "$HOME/Des
 DEADLINE=$((SECONDS + ${FC_BUDGET:-1560})); TO=$(command -v timeout || command -v gtimeout || true)
 lim() { local b=$1; shift; local left=$((DEADLINE - SECONDS)); (( left < b )) && b=$left; (( b < 20 )) && { echo "no time left, skipped" >&2; return 1 }
   if [[ -n $TO ]]; then $TO $b "$@"; else "$@"; fi }
-for pm in cosmo3:cosmo ifs3:ifsil icon3:iconil iconeu:iconeu ecmh:ecmh arpege:arpege ai:ai gust:gust gobs:gobs live:live; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
+# Order (2026-12-21): quick and live parts before the slow ones (ARPEGE, IMS AI), so the 26-minute deadline cuts those first
+for pm in cosmo3:cosmo ifs3:ifsil icon3:iconil iconeu:iconeu ecmh:ecmh gust:gust gobs:gobs live:live arpege:arpege ai:ai; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
   ok=0; case $m in
     ai) lim 300 zsh ${0:A:h}/ims_ai_fetch.sh "$tmp" >&2 && ok=1;;
     gust) lim 200 zsh ${0:A:h}/gust_fc_fetch.sh "$tmp" >&2 && ok=1;;

@@ -417,7 +417,7 @@ function setFS(on){document.body.classList.toggle('fs',on);const b=$('#fsBtn');b
  try{const d=document,el=d.documentElement;if(on&&!d.fullscreenElement&&el.requestFullscreen)el.requestFullscreen().catch(()=>{});if(!on&&d.fullscreenElement&&d.exitFullscreen)d.exitFullscreen().catch(()=>{})}catch(e){}}
 setFS(false);$('#fsBtn').onclick=()=>setFS(!document.body.classList.contains('fs'));
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('fs'))setFS(false)});
-const BLUE=[[31.2372,34.3567,'Nir Yitzhak'],[30.8745,34.7865,'Sde Boker']],SNAP=BLUE;
+const BLUE=[[31.2372,34.3567,'Nir Yitzhak'],[30.8745,34.7865,'Sde Boker'],[32.7429,35.0781,'Yagur']],SNAP=BLUE;
 function blueDots(){cx.textAlign='left';cx.textBaseline='middle';cx.font='600 12px Inter,sans-serif';BLUE.forEach(([la,lo,n])=>{const[sx,sy]=toS(la,lo);if(sx<-20||sy<-20||sx>W+20||sy>H+20)return;
  cx.lineWidth=2.5;cx.strokeStyle='#fff';cx.fillStyle='#1e6bff';cx.beginPath();cx.arc(sx,sy,5,0,7);cx.fill();cx.stroke();
  cx.lineWidth=3;cx.strokeStyle='rgba(4,12,22,.85)';cx.strokeText(n,sx+10,sy);cx.fillStyle='#bcd6ff';cx.fillText(n,sx+10,sy)})}

@@ -427,8 +427,10 @@ const AGU='https://f0to4m65wf.execute-api.eu-north-1.amazonaws.com/Forecast/virt
 let AGON=false,AGL=null;const AGM={},AGS={},AGB={};
 /* stations chosen by hand for a blue point (2026-12-21): Yagur = temperature, humidity, wind from Haifa Airport (223, 5 m, same valley); rain from the Kefar Hasidim gauge (680, 1.6 km, rain only) */
 const PLOBS={Yagur:{tw:'223',rain:'680'}};
-const BLUE=[[31.2372,34.3567,'Nir Yitzhak'],[30.8745,34.7865,'Sde Boker'],[32.7429,35.0781,'Yagur']],SNAP=BLUE;
-function blueDots(){cx.textAlign='left';cx.textBaseline='middle';cx.font='600 12px Inter,sans-serif';BLUE.forEach(([la,lo,n])=>{const[sx,sy]=toS(la,lo);if(sx<-20||sy<-20||sx>W+20||sy>H+20)return;
+const BLUE=[[31.2372,34.3567,'Nir Yitzhak'],[30.8745,34.7865,'Sde Boker'],[32.7429,35.0781,'Yagur'],[31.3334,34.664,'Gilat Regional Agricultural Center','Gilat']],SNAP=BLUE;
+function blueDots(){cx.textAlign='left';cx.textBaseline='middle';cx.font='600 12px Inter,sans-serif';BLUE.forEach(([la,lo,n0,sh])=>{const[sx,sy]=toS(la,lo);
+ /* a long name gives way to its short form when it would run under the button column (Gilat, owner 2026-12-21) */
+ const n=sh&&sx+10+cx.measureText(n0).width>W-64?sh:n0;if(sx<-20||sy<-20||sx>W+20||sy>H+20)return;
  cx.lineWidth=2.5;cx.strokeStyle='#fff';cx.fillStyle='#1e6bff';cx.beginPath();cx.arc(sx,sy,5,0,7);cx.fill();cx.stroke();
  cx.lineWidth=3;cx.strokeStyle='rgba(4,12,22,.85)';cx.strokeText(n,sx+10,sy);cx.fillStyle='#bcd6ff';cx.fillText(n,sx+10,sy)})}
 function arrows(s){const step=s==='wnd'?70:46;cx.strokeStyle='rgba(255,255,255,.85)';cx.lineWidth=1.4;

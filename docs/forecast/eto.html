@@ -148,7 +148,7 @@ function tables(){const i=todayI(),D=E.days,S=[...E.st].sort((a,b)=>b.lat-a.lat)
  document.querySelectorAll('#t1 tr[data-id],#t3 tr[data-id]').forEach(r=>r.onclick=()=>setSt(r.dataset.id))}
 
 function render(){if(!E)return;if(DI==null)DI=todayI();
- const Q=[['47','Sde Boker'],['61','Avdat'],['45','Beer Sheva'],['28','Besor (Nir Yitzhak)'],['58','Afeq (Yagur)'],['24','Ein Carmel']].filter(([k])=>stOf(k));
+ const Q=[['47','Sde Boker'],['61','Avdat'],['45','Beer Sheva'],['28','Besor (Nir Yitzhak)'],['65','Dorot (Gilat)'],['58','Afeq (Yagur)'],['24','Ein Carmel']].filter(([k])=>stOf(k));
  chips($('#quick'),Q,SID,setSt);
  const dl=E.days.map((d,k)=>[String(k),(d===E.today?'Today':ds(d))+(E.kind[d]==='forecast'?' fcst':'')]);const pick=k=>{DI=+k;render()};
  chips($('#mapDays'),dl,String(DI),pick);chips($('#allDays'),dl,String(DI),pick);

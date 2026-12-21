@@ -86,7 +86,7 @@ canvas#flow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none
 /* top-left box (owner, 2026-12-16: "1. date and time 2. mm mean within 5 km 3. accumulated 24 h 4. design it in a better way") */
 #tlab{position:absolute;top:10px;left:10px;max-width:calc(100% - 150px);background:rgba(8,16,28,.86);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:6px 9px 6px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none;font-family:Outfit,sans-serif;min-width:0}#tlab:empty{display:none}
 #tlab .hd{font:700 13px/1.15 Outfit,sans-serif;letter-spacing:.2px;white-space:nowrap}#tlab .hd em{font-style:normal;color:var(--mute);font-weight:500}
-#tlab .st{display:flex;gap:0;margin-top:4px}#tlab .sv{display:flex;flex-direction:column;padding-right:10px}#tlab .sv+.sv{padding-left:10px;padding-right:0;border-left:1px solid rgba(255,255,255,.16)}
+#tlab .st{display:flex;gap:0;margin-top:4px}#tlab .sv{display:flex;flex-direction:column;padding-right:10px}#tlab .sv+.sv{padding-left:10px;padding-right:0;border-left:1px solid rgba(255,255,255,.16)}#tlab .sv+.sv+.sv{padding-left:10px}#tlab .sv.h+.sv{padding-right:0}#tlab .sv.h{padding-right:10px}#tlab .sv.h b{color:#8fd3ff}#tlab .sv.w b{color:#b7f0c8}
 #tlab .sv .n{white-space:nowrap;line-height:1}#tlab .sv b{font:700 21px/1 Outfit,sans-serif;color:#fff}#tlab .sv u{text-decoration:none;font:600 11px Outfit,sans-serif;color:var(--mute);margin-left:3px}#tlab .sv.a b{color:#8fd0ff}
 #tlab .sv i{font:500 10px/1.2 Inter,sans-serif;color:var(--mute);font-style:normal;margin-top:2px;white-space:nowrap}
 #tlab .ft{display:flex;align-items:center;gap:5px;margin-top:5px;padding-top:4px;border-top:1px solid rgba(255,255,255,.12);font:500 10px/1.3 Inter,sans-serif;color:#cfe3f5;max-width:190px}#tlab .ft s{flex:0 0 7px;height:7px;border-radius:50%;text-decoration:none}
@@ -556,10 +556,15 @@ $('#segS').onclick=e=>{const b=e.target.closest('button');if(b){st.s=b.dataset.s
 function hasT(i){if(st.s==='rad')return true;return ptVal(st.s,st.v,i)!=null}
 function nextT(){const n=D.times.length;for(let s=1;s<=n;s++){const i=(st.ti+s)%n;if(hasT(i))return i}return st.ti+1>=n?0:st.ti+1}
 /* the box at the top left of the map: date and time, the value (rain: mean within 5 km) and, for rain, the day's accumulated 24 h */
+function cmp(d){return ['N','NE','E','SE','S','SW','W','NW'][Math.round(((d%360)+360)%360/45)%8]}
 function boxHTML(d,u){const hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
  let h='<div class="hd">'+esc(DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()])+' <em>·</em> '+(D.axis==='day'?'daily':hm)+'</div>';
  const v=st.s==='rad'?null:ptVal(st.s,st.v,st.ti);
  if(v==null)return h+'<div class="msg">'+esc(tlTxt(u))+'</div>';
+ /* Online temp / Online wind (2026-12-20): the nearest IMS station's temperature, humidity and wind together */
+ if(st.s==='ot'||st.s==='ow'){const a=obsNear(st.pt.lat,st.pt.lon,1)[0],o=a&&a.o;const C=(b,u,l,c)=>'<div class="sv'+(c||'')+'"><span class="n"><b>'+b+'</b><u>'+u+'</u></span><i>'+l+'</i></div>';
+  h+='<div class="st">'+C(o.ta!=null?o.ta.toFixed(1):'–','°C','temperature')+C(o.rh!=null?o.rh:'–','%','humidity',' h')+C(o.ws!=null?o.ws:'–','km/h','wind'+(o.wd!=null?' from '+cmp(o.wd):'')+(o.g!=null?'<br>gust '+o.g:''),' w')+'</div>';
+  return h+'<div class="ft"><s style="background:'+COL[st.s]+'"></s>'+esc('IMS '+o.n+' ('+Math.round(a.d)+' km) · '+(st.s==='ot'?o.tt:o.lt).slice(11,16))+'</div>'}
  const rain=st.v==='p',ar=rain&&st.s!=='ims';
  const lab=st.s==='obs'?'measured gust, last hour':st.s==='ot'?'measured now':st.s==='ow'?'wind now':st.s==='gst'?'gust':st.s==='wnd'?'wind':st.s==='wx'?'strongest wind of the day':st.s==='tx'?'highest of the day':st.s==='tn'?'lowest of the day':AIK[st.s]?SH[st.s].toLowerCase():VARS[st.v].n.toLowerCase();
  h+='<div class="st"><div class="sv"><span class="n"><b>'+fmt(v,st.v)+'</b><u>'+esc(u.trim())+'</u></span><i>'+(rain?'rain in '+RH()+' h':esc(lab))+(ar?'<br>within '+AREA_KM+' km':'')+'</i></div>';

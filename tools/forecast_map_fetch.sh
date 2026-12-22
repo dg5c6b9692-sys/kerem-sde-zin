@@ -50,9 +50,11 @@ DEADLINE=$((SECONDS + ${FC_BUDGET:-1560})); TO=$(command -v timeout || command -
 lim() { local b=$1; shift; local left=$((DEADLINE - SECONDS)); (( left < b )) && b=$left; (( b < 20 )) && { echo "no time left, skipped" >&2; return 1 }
   if [[ -n $TO ]]; then $TO $b "$@"; else "$@"; fi }
 # Order (2026-12-21): quick and live parts before the slow ones (ARPEGE, IMS AI), so the 26-minute deadline cuts those first
-for pm in cosmo3:cosmo ifs3:ifsil icon3:iconil iconeu:iconeu ecmh:ecmh gust:gust gobs:gobs live:live arpege:arpege ai:ai; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
+for pm in cosmo3:cosmo ifs3:ifsil icon3:iconil iconeu:iconeu ecmh:ecmh gust:gust gobs:gobs live:live arpege:arpege ai:ai tims:tims; do m=${pm%%:*}; key=${pm#*:}; tmp="${OUT:h}/$m.tmp.json"
   ok=0; case $m in
     ai) lim 300 zsh ${0:A:h}/ims_ai_fetch.sh "$tmp" >&2 && ok=1;;
+    # IMS 2 m temperature maps of COSMO-IL, ICON-IL, ECMWF-IL (2026-12-23), last: the slowest part, keeps its previous copy when time runs out
+    tims) lim 420 zsh ${0:A:h}/il_temp_all.sh "$tmp" >&2 && ok=1;;
     gust) lim 200 zsh ${0:A:h}/gust_fc_fetch.sh "$tmp" >&2 && ok=1;;
     iconeu|ecmh|arpege) lim 300 zsh ${0:A:h}/hourly_rain_fetch.sh $m "$tmp" "$PREV" >&2 && ok=1;;
     gobs) lim 90 bash ${0:A:h}/ims_gust_obs.sh ${0:A:h}/ims_stations.json "$tmp" >&2 && ok=1;;
